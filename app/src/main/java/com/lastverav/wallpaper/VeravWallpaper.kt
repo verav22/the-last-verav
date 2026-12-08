@@ -143,8 +143,9 @@ class VeravWallpaper : WallpaperService() {
         }
 
         /** The cover screen is tall and narrow: size him by its width there so he isn't tiny. */
-        private fun folded() = h > w * 1.8f
-        private fun spriteSize() = if (folded()) w * 0.62f else min(w, h) * 0.36f
+        // Cover screen is clearly portrait (about 1.6 : 1 on the Fold 8); the inner screen is almost square.
+        private fun folded() = h > w * 1.35f
+        private fun spriteSize() = if (folded()) w * 0.5f else min(w, h) * 0.36f
 
         override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
             if (action == WallpaperManager.COMMAND_TAP) {
