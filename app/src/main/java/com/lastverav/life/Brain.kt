@@ -232,6 +232,40 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
         return Scene("glance", listOf(b(clip, 3), b("blink"), b("still", 2)))
     }
 
+    // ---------------------------------------------------------------- texting
+    /** You texted him from the app. He always answers (even on "never talks": you started it). */
+    fun respond(text: String, now: Long = System.currentTimeMillis()): Scene {
+        state.age(now)
+        val topic = Replies.topicOf(text)
+        val reply = Replies.line(topic, rnd)
+        val wasAsleep = state.asleep
+        val wake = if (wasAsleep && topic != Topic.GOOD_NIGHT) listOf(b("wake_up")) else emptyList()
+        val beats: List<Beat> = when (topic) {
+            Topic.GOOD_NIGHT -> {
+                state.asleep = true
+                listOf(b("look_at_user", 4), b("blink"), b("look_at_user", 4), b("falling_asleep"), b("sleep", r(10, 16)))
+            }
+            Topic.GOOD_MORNING -> {
+                state.asleep = false
+                (if (wasAsleep) listOf(b("sleep", 2), b("wake_up")) else emptyList()) +
+                    listOf(b("look_at_user", 4), b("blink"), b("idle", 4), b("look_around"), b("idle", 4))
+            }
+            Topic.LOVE, Topic.MISS_YOU -> wake + listOf(b("funny_startled"), b("look_at_user_ok", 6), b("content_sigh"), b("still_ok", 6))
+            Topic.MEAN -> wake + listOf(b("unimpressed", 3), b("eye_roll"), b("annoyed", 3), b("bored", 4))
+            Topic.JOKE -> wake + listOf(b("look_at_user", 3), b(funny.random(rnd), 3), b("idle", 4))
+            Topic.SAD -> wake + listOf(b("look_at_user", 6), b("blink"), b("look_at_user", 6), b("content_sigh"), b("still", 6))
+            Topic.SMOKE -> wake + listOf(b("look_at_user", 3), b("eye_roll"), b("smoke_hold", 3), b("smoking"), b("exhaling"), b("smoke_hold", 2))
+            Topic.MUSIC -> wake + listOf(b("look_at_user", 3), b(if (state.headphones) "vibing" else "humming", 4), b("idle", 3))
+            Topic.RAIN -> wake + listOf(b("look_at_user", 3), b(if (windowSide > 0) "window_right" else "window", 8), b("idle", 2))
+            Topic.QUESTION, Topic.WHO -> wake + listOf(b("look_at_user", 3), b("stare_void", 8), b("blink"), b("look_at_user", 4))
+            else -> wake + listOf(b("look_at_user", 6), b("blink"), b("look_at_user", 4), b("still", 6))
+        }
+        if (topic != Topic.GOOD_NIGHT && topic != Topic.GOOD_MORNING) state.asleep = false
+        state.lastMessageAt = now
+        state.lastScene = "texted"
+        return Scene("texted", beats, reply)
+    }
+
     // ---------------------------------------------------------------- talking
     /** Something to say right now, fitting the moment. */
     fun chat(sceneKind: String?): String = Thoughts.chat(

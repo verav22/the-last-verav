@@ -85,6 +85,12 @@ class LivePlayer(val brain: Brain) {
 
     fun react(event: PhoneEvent, now: Long) = play(brain.react(event), now)
 
+    /** You texted him: he answers out loud and acts on it. */
+    fun hear(text: String, now: Long) {
+        play(brain.respond(text), now)
+        nextChatAt = now + 30_000L // he doesn't talk over his own answer
+    }
+
     /** Tap away from him: he may glance toward it. Not while reacting to something bigger. */
     fun glance(dx: Float, dy: Float, now: Long) {
         if (scene?.kind in setOf("flipped", "shaken", "away")) return

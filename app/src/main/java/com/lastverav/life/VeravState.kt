@@ -70,6 +70,29 @@ class VeravState private constructor(private val p: SharedPreferences) {
         get() = p.getLong("ashClearedAt", 0L)
         set(v) = p.edit().putLong("ashClearedAt", v).apply()
 
+    /** The sky in his window after you texted him good night (moon) or good morning (sun). */
+    var sky: Int
+        get() = p.getInt("sky", 0)
+        set(v) = p.edit().putInt("sky", v).apply()
+
+    /** When you last texted him (wall clock). The wallpaper shows the window when this changes. */
+    var textedAt: Long
+        get() = p.getLong("textedAt", 0L)
+        set(v) = p.edit().putLong("textedAt", v).apply()
+
+    /** What you last texted him; the wallpaper Verav answers it too when you go back to the home screen. */
+    var lastText: String
+        get() = p.getString("lastText", "") ?: ""
+        set(v) = p.edit().putString("lastText", v).apply()
+
+    /** When you last texted good night or good morning. */
+    var skyAt: Long
+        get() = p.getLong("skyAt", 0L)
+        set(v) = p.edit().putLong("skyAt", v).apply()
+
+    /** The moon or sun stays in the window for 10 hours after you said good night / good morning. */
+    fun skyNow(now: Long = System.currentTimeMillis()): Int = if (now - skyAt < 10 * 3600_000L) sky else 0
+
     /** Ash piles and butts left on the wallpaper, serialized by AshLayer. */
     var ash: String
         get() = p.getString("ash", "") ?: ""

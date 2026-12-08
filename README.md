@@ -66,6 +66,13 @@ asleep. He picks from philosophical questions, bits of his own (original) song l
 dry jokes, things he says to you, and lines about whatever is around him: the rain,
 the music in his headphones, the night, his cigarette, his dreams.
 
+**Texting him** (app, bottom left): type anything and he answers out loud and acts on it.
+He catches the gist in English or Russian: hi, how are you, love you, I'm sad, jokes, questions,
+insults, smoking, music, rain… "Good night" puts the moon in his window and he falls asleep;
+"good morning" brings a pale sun. It always still rains, with lightning every few seconds.
+The window pops up in the app straight away and on the wallpaper when you go back home,
+where he answers you again. The moon or sun stays in his window for 10 hours.
+
 **Headphones** (app → `···`): he puts them on (they slide down onto his head) and genuinely
 cheers up a bit: he nods along, hums, smokes a little less, says music things.
 

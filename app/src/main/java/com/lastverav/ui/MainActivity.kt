@@ -22,6 +22,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,11 +63,14 @@ import com.lastverav.life.Brain
 import com.lastverav.life.PhoneEvent
 import com.lastverav.life.Reaction
 import com.lastverav.life.VeravState
+import com.lastverav.life.Replies
+import com.lastverav.life.Sky
 import com.lastverav.player.FrameCache
 import com.lastverav.player.Headphones
 import com.lastverav.player.LivePlayer
 import com.lastverav.player.PhoneMotion
 import com.lastverav.player.Wanderer
+import com.lastverav.wallpaper.RainWindow
 import com.lastverav.wallpaper.VeravWallpaper
 import com.lastverav.widget.VeravWidget
 import com.lastverav.widget.WidgetDirector
@@ -73,6 +87,7 @@ class MainActivity : ComponentActivity() {
     private val running = mutableStateOf(false)
     private lateinit var player: LivePlayer
     private lateinit var motion: PhoneMotion
+    private lateinit var window: RainWindow
     private var screenArea = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,10 +101,12 @@ class MainActivity : ComponentActivity() {
         player.onScene = { s -> wanderer.lazy = s.kind in setOf("sleeping", "doze", "void", "nothing", "window") }
         val frames = FrameCache(resources)
         val headphones = Headphones(resources)
+        window = RainWindow(resources).apply { auto = false }
         setContent {
             Box(Modifier.fillMaxSize().background(Paper)) {
-                Stage(player, wanderer, frames, headphones, { state.headphones }, running.value)
+                Stage(player, wanderer, frames, headphones, window, { state.headphones }, { state.skyNow() }, running.value)
                 Settings(state, Modifier.align(Alignment.BottomEnd))
+                ChatBar(state, Modifier.align(Alignment.BottomStart))
             }
         }
     }
@@ -148,6 +165,49 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Text him. He answers; good night / good morning put the moon / the sun in his window. */
+    @Composable
+    private fun ChatBar(state: VeravState, modifier: Modifier) {
+        var text by remember { mutableStateOf("") }
+        var sent by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(sent) { if (sent != null) { delay(6_000); sent = null } }
+        fun send() {
+            val t = text.trim()
+            if (t.isEmpty()) return
+            val wall = System.currentTimeMillis()
+            val now = SystemClock.uptimeMillis()
+            val sky = Replies.skyFor(Replies.topicOf(t))
+            if (sky != Sky.NONE) { state.sky = sky; state.skyAt = wall; window.showNow(0f, now) }
+            state.lastText = t
+            state.textedAt = wall // the wallpaper picks this up when you go back home
+            player.hear(t, now)
+            sent = t
+            text = ""
+        }
+        Column(modifier.navigationBarsPadding().imePadding().padding(start = 20.dp, end = 84.dp, bottom = 22.dp).widthIn(max = 420.dp)) {
+            sent?.let {
+                Text("you: $it", color = Dim, fontSize = 13.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
+                    modifier = Modifier.padding(bottom = 6.dp, start = 4.dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.border(1.dp, Dim.copy(alpha = 0.5f), RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 9.dp)) {
+                Box(Modifier.weight(1f)) {
+                    if (text.isEmpty()) Text("text him…", color = Dim, fontSize = 15.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic)
+                    BasicTextField(
+                        text, { text = it.take(200) }, singleLine = true,
+                        textStyle = TextStyle(color = Chalk, fontSize = 15.sp, fontFamily = FontFamily.Serif),
+                        cursorBrush = SolidColor(Chalk),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { send() }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Text("send", color = if (text.isBlank()) Dim else Chalk, fontSize = 14.sp, fontFamily = FontFamily.Serif,
+                    fontStyle = FontStyle.Italic, modifier = Modifier.padding(start = 10.dp).clickable { send() })
+            }
+        }
+    }
+
     @Composable
     private fun Option(text: String, onClick: () -> Unit) {
         Text(text, color = Chalk, fontSize = 14.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
@@ -169,7 +229,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Stage(
     player: LivePlayer, wanderer: Wanderer, frames: FrameCache,
-    headphones: Headphones, wantHeadphones: () -> Boolean, running: Boolean,
+    headphones: Headphones, window: RainWindow, wantHeadphones: () -> Boolean, sky: () -> Int, running: Boolean,
 ) {
     var now by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
     LaunchedEffect(running) {
@@ -180,6 +240,8 @@ private fun Stage(
             val dt = ((t - last).coerceIn(0, 250)) / 1000f
             wanderer.update(dt, t)
             headphones.update(wantHeadphones(), dt)
+            window.sky = sky()
+            window.update(t, dt, 1f)
             last = t
             now = t
         }
@@ -209,6 +271,10 @@ private fun Stage(
         ) {
             drawRect(Brush.radialGradient(listOf(Color.Transparent, Color(0xC0000000)),
                 center = Offset(this.size.width / 2, this.size.height * 0.45f), radius = hypot(this.size.width, this.size.height) * 0.62f))
+            drawIntoCanvas {
+                window.folded = this.size.height > this.size.width * 1.35f
+                window.draw(it.nativeCanvas, this.size.width.toInt(), this.size.height.toInt(), 0f, now)
+            }
             val bmp = frames[frame].asImageBitmap()
             drawImage(bmp, dstOffset = IntOffset((cx - size / 2).toInt(), (cy - size / 2).toInt()),
                 dstSize = IntSize(size.toInt(), size.toInt()))

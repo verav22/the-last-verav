@@ -24,6 +24,7 @@ import com.lastverav.life.Brain
 import com.lastverav.life.PhoneEvent
 import com.lastverav.life.Reaction
 import com.lastverav.life.VeravState
+import com.lastverav.life.Replies
 import com.lastverav.player.FrameCache
 import com.lastverav.player.Headphones
 import com.lastverav.player.LivePlayer
@@ -48,6 +49,7 @@ class VeravWallpaper : WallpaperService() {
         private val wanderer = Wanderer()
         private val rainWindow = RainWindow(resources)
         private val state = VeravState.of(this@VeravWallpaper)
+        private var seenTextAt = state.textedAt
         private val ash = AshLayer(resources, state)
         private val headphones = Headphones(resources)
         private var lastClip = ""
@@ -196,6 +198,15 @@ class VeravWallpaper : WallpaperService() {
             val now = SystemClock.uptimeMillis()
             val dt = ((now - lastAt).coerceIn(0, 250)) / 1000f
             lastAt = now
+            // you texted him in the app: he answers here too, and "good night"/"good morning" bring the window
+            rainWindow.sky = state.skyNow()
+            if (state.textedAt != seenTextAt) {
+                seenTextAt = state.textedAt
+                if (System.currentTimeMillis() - seenTextAt < 30 * 60_000L) {
+                    if (Replies.skyFor(Replies.topicOf(state.lastText)) != 0) rainWindow.showNow(wanderer.viewLeft, now)
+                    player.hear(state.lastText, now)
+                }
+            }
             rainWindow.update(now, dt, wanderer.world)
             if (rainWindow.present) {
                 wanderer.attractX = rainWindow.worldX
