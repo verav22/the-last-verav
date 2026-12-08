@@ -60,7 +60,7 @@ class RainWindow(res: Resources, private val rnd: Random = Random.Default) {
     private var nextChangeAt = 0L
     private var first = true
 
-    private val sky = Paint()
+    private val skyPaint = Paint()
     private val rain = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; color = Color.rgb(176, 182, 188) }
     private val drop = Paint(Paint.ANTI_ALIAS_FLAG)
     private val light = Paint()
@@ -164,11 +164,11 @@ class RainWindow(res: Resources, private val rnd: Random = Random.Default) {
             c.save()
             c.clipRect(pane)
             val fl = (90 * flash).toInt()
-            sky.shader = LinearGradient(0f, pane.top, 0f, pane.bottom,
+            skyPaint.shader = LinearGradient(0f, pane.top, 0f, pane.bottom,
                 Color.argb((255 * a).toInt(), minOf(255, top[0] + fl), minOf(255, top[1] + fl), minOf(255, top[2] + fl + 10)),
                 Color.argb((255 * a).toInt(), minOf(255, bottom[0] + fl / 2), minOf(255, bottom[1] + fl / 2), minOf(255, bottom[2] + fl / 2)),
                 Shader.TileMode.CLAMP)
-            c.drawRect(pane, sky)
+            c.drawRect(pane, skyPaint)
             drawOrb(c, fw, fh, a, t)
             if (flash > 0.2f && pi == boltPane) drawBolt(c, a * flash)
             // rain: slanted streaks falling at slightly different speeds
