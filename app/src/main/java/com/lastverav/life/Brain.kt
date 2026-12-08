@@ -26,7 +26,11 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
     var windowSide = 0
 
     private fun r(a: Int, b: Int) = rnd.nextInt(a, b + 1)
-    private val okay get() = state.mood == 1
+    /** Mildly okay mood, or music in his ears: both swap in the less miserable faces. */
+    private val okay get() = state.mood == 1 || state.headphones
+
+    /** Set by the live wallpaper when he is close to the fireplace. */
+    var nearFire = false
 
     /** In the "mildly okay" mood the resting faces are swapped for slightly less miserable ones. */
     private val okayFaces = mapOf("idle" to "idle_ok", "still" to "still_ok", "look_at_user" to "look_at_user_ok")
@@ -59,6 +63,7 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
         "doze" -> listOf(b("idle", 2), b("blink"), b("falling_asleep"), b("sleep", r(8, 12)))
         "humming" -> listOf(b("idle", 2), b("humming", r(2, 4)), b("idle", 3), b("blink"))
         "content" -> listOf(b("still", 6), b("content_sigh"), b("idle", 6), b("blink"))
+        "vibing" -> listOf(b("vibing", r(4, 8)), b("idle", 2), b("vibing", r(3, 6)), b("blink"))
         "sleeping" -> listOf(b("sleep", r(12, 20)))
         "waking" -> listOf(b("sleep", 3), b("wake_up"), b("look_around"), b("idle", 4))
         else -> listOf(b("idle", 6))
@@ -90,11 +95,13 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
             "away" to 1f,
             "doze" to 0.3f + (1f - e) * 3f + (if (night) 4f else 0f),
         )
-        if (!okay) return base
+        if (!okay) return if (nearFire) base + mapOf("content" to 3f) else base
         // Mildly okay: less void, less boredom, some humming. Still not happy.
         val tweak = mapOf("void" to 0.3f, "bored" to 0.4f, "eye_roll" to 0.6f, "doze" to 0.6f, "smoke" to 0.7f,
             "floating" to 1.4f, "watching_you" to 1.5f, "looking" to 1.3f, "weird" to 1.3f)
-        return base.mapValues { (k, v) -> v * (tweak[k] ?: 1f) } + mapOf("humming" to 2f, "content" to 2f)
+        val warm = if (nearFire) mapOf("content" to 3f, "doze" to 2f, "smoke" to 1.5f, "humming" to 2f) else emptyMap()
+        val music = if (state.headphones) mapOf("vibing" to 6f, "humming" to 3f, "content" to 2.5f) else mapOf("humming" to 2f, "content" to 2f)
+        return (base.mapValues { (k, v) -> v * (tweak[k] ?: 1f) } + music).mapValues { (k, v) -> v * (warm[k] ?: 1f) }
     }
 
     private fun pick(w: Map<String, Float>, avoid: String): String {
@@ -219,4 +226,30 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
         else (if (dy < 0) "glance_up" else "glance_down")
         return Scene("glance", listOf(b(clip, 3), b("blink"), b("still", 2)))
     }
+
+    // ---------------------------------------------------------------- talking
+    /** Something to say right now, fitting the moment. */
+    fun chat(sceneKind: String?): String = Thoughts.chat(
+        ChatContext(
+            headphones = state.headphones,
+            nearFire = nearFire,
+            nearWindow = windowSide != 0,
+            okayMood = state.mood == 1,
+            night = LocalTime.now().hour.let { it < 5 || it >= 23 },
+            smoking = sceneKind == "smoke",
+            asleep = state.asleep,
+        ),
+        rnd,
+    )
+
+    /** How long until he says something on his own, from the "he talks" setting. Null = never. */
+    fun nextChatDelayMs(): Long? = when (state.talkativeness) {
+        0 -> null
+        1 -> rnd.nextLong(240_000, 420_000)
+        2 -> rnd.nextLong(80_000, 160_000)
+        3 -> rnd.nextLong(35_000, 70_000)
+        else -> rnd.nextLong(14_000, 28_000)
+    }
+
+    val headphones: Boolean get() = state.headphones
 }

@@ -27,6 +27,10 @@ class Wanderer(private val rnd: Random = Random.Default) {
     var attractX: Float? = null
     var attractY = 0.3f
 
+    /** The fireplace, if there is one: he goes and warms up beside it. */
+    var fireX: Float? = null
+    var fireY = 0.7f
+
     /** Asleep / staring / doing nothing: he barely moves. */
     var lazy = false
 
@@ -69,6 +73,13 @@ class Wanderer(private val rnd: Random = Random.Default) {
             tx = a + if (rnd.nextBoolean()) 0.3f else -0.3f
             ty = (attractY + 0.25f).coerceIn(0.3f, 0.8f)
             nextMoveAt = now + rnd.nextLong(15_000, 35_000)
+            return
+        }
+        val f = fireX
+        if (f != null && rnd.nextFloat() < 0.3f) {
+            tx = f + if (rnd.nextBoolean()) 0.3f else -0.3f
+            ty = (fireY - 0.04f).coerceIn(0.3f, 0.8f)
+            nextMoveAt = now + rnd.nextLong(20_000, 45_000)
             return
         }
         tx = if (nearYou) viewLeft + m + rnd.nextFloat() * (1f - 2 * m)

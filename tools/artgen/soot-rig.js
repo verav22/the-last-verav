@@ -328,21 +328,41 @@ function drawCigarette(ctx, r, P, S, J) {
     top.push([x, y(x) - (h / 2) * fat + (J() - 0.5) * 0.8]);
     bot.push([x, y(x) + (h / 2) * fat + (J() - 0.5) * 0.8]);
   }
-  ctx.beginPath();
-  ctx.moveTo(top[0][0], top[0][1]);
-  for (const p of top) ctx.lineTo(p[0], p[1]);
-  for (let i = bot.length - 1; i >= 0; i--) ctx.lineTo(bot[i][0], bot[i][1]);
-  ctx.closePath();
-  ctx.fillStyle = '#cfc9bd';
-  ctx.fill();
+  const body = new Path2D();
+  body.moveTo(top[0][0], top[0][1]);
+  for (const p of top) body.lineTo(p[0], p[1]);
+  for (let i = bot.length - 1; i >= 0; i--) body.lineTo(bot[i][0], bot[i][1]);
+  body.closePath();
+  ctx.fillStyle = '#d8d3c8';
+  ctx.fill(body);
+  // orange cork filter at his end: speckled, with a thin band where it meets the paper
+  const fEnd = 0.17 * r;
+  ctx.save();
+  ctx.clip(body);
+  const fg = ctx.createLinearGradient(0, -h, 0, h);
+  fg.addColorStop(0, '#c58a52'); fg.addColorStop(0.5, '#b8773f'); fg.addColorStop(1, '#8a5530');
+  ctx.fillStyle = fg;
+  ctx.fillRect(-0.12 * r, -h * 2, fEnd + 0.12 * r, h * 4);
+  for (let i = 0; i < 40; i++) {
+    const x = -0.1 * r + S() * (fEnd + 0.1 * r), yy = y(x) + (S() - 0.5) * h;
+    ctx.beginPath(); ctx.arc(x, yy, h * (0.04 + S() * 0.05), 0, TAU);
+    ctx.fillStyle = S() < 0.5 ? 'rgba(110,62,30,0.8)' : 'rgba(225,180,130,0.6)'; ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(200,170,110,0.9)';
+  ctx.fillRect(fEnd - h * 0.06, -h * 2, h * 0.12, h * 4);
+  // paper shading along the underside
+  const pg = ctx.createLinearGradient(0, -h * 0.5, 0, h * 0.6);
+  pg.addColorStop(0, 'rgba(255,255,255,0.12)'); pg.addColorStop(1, 'rgba(60,56,50,0.35)');
+  ctx.fillStyle = pg; ctx.fillRect(fEnd, -h * 2, G.len, h * 4);
+  ctx.restore();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#1e1d1b';
-  ctx.lineWidth = r * 0.012;
-  ctx.stroke();
+  ctx.strokeStyle = '#26241f';
+  ctx.lineWidth = r * 0.01;
+  ctx.stroke(body);
   // creases of a badly rolled paper
   for (let i = 0; i < 6; i++) {
-    const x = -0.02 * r + S() * G.len * 0.85;
+    const x = 0.2 * r + S() * (G.len - 0.3 * r);
     stroke(ctx, 'rgba(110,104,95,0.6)', r * 0.005, x, y(x) - h * 0.4, x + h * 0.3, y(x), x + h * 0.1, y(x) + h * 0.45);
   }
   // ash + ember at the tip
@@ -365,13 +385,6 @@ function drawCigarette(ctx, r, P, S, J) {
   }
   ctx.restore();
 
-  // fur overlapping the root, so it is stuck in him, not glued on
-  for (let i = 0; i < 16; i++) {
-    const a = Math.PI * 0.5 + (S() - 0.5) * 0.9;
-    const x0 = G.ax + (S() - 0.6) * r * 0.12, y0 = G.ay + (S() - 0.5) * r * 0.12;
-    const len = r * (0.05 + S() * 0.08);
-    stroke(ctx, 'rgba(6,6,6,0.9)', r * (0.006 + S() * 0.01), x0, y0, x0 + Math.cos(a - 0.6) * len * 0.5, y0 + Math.sin(a - 0.6) * len * 0.5, x0 + Math.cos(a - 1.2) * len, y0 + Math.sin(a - 1.2) * len);
-  }
 }
 
 // ---------- world-space effects ----------
@@ -612,6 +625,219 @@ function renderFrame(canvas, P, boil) {
   ctx.restore();
 }
 
+
+// ---------- props for the live wallpaper ----------
+
+// A smoked-down cigarette butt lying on the floor, 256 x 128. Orange cork filter, crushed paper, charred end.
+function renderButt(canvas, variant) {
+  canvas.width = 256; canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 256, 128);
+  const R = rng(SEED + 300 + variant * 17);
+  const bend = (R() - 0.5) * 0.35, paperLen = 60 + R() * 40, h = 26;
+  // soft shadow on the floor
+  ctx.save(); ctx.translate(120, 76); ctx.scale(1, 0.16); { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 90); g.addColorStop(0, 'rgba(0,0,0,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; } ctx.beginPath(); ctx.arc(0, 0, 90, 0, TAU); ctx.fill(); ctx.restore();
+  ctx.save();
+  ctx.translate(40, 64);
+  const fLen = 62;
+  // filter
+  const fg = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+  fg.addColorStop(0, '#d09a62'); fg.addColorStop(0.45, '#b8773f'); fg.addColorStop(1, '#7a4a28');
+  ctx.beginPath(); ctx.roundRect(0, -h / 2, fLen, h, 5); ctx.fillStyle = fg; ctx.fill();
+  for (let i = 0; i < 70; i++) {
+    ctx.beginPath(); ctx.arc(2 + R() * (fLen - 4), (R() - 0.5) * h * 0.9, 0.8 + R() * 1.6, 0, TAU);
+    ctx.fillStyle = R() < 0.55 ? 'rgba(105,58,28,0.75)' : 'rgba(232,190,140,0.55)'; ctx.fill();
+  }
+  ctx.beginPath(); ctx.ellipse(1, 0, 4, h / 2, 0, 0, TAU); ctx.fillStyle = '#e2c49a'; ctx.fill(); // mouth end
+  ctx.strokeStyle = 'rgba(60,35,18,0.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = 'rgba(215,185,120,0.9)'; ctx.fillRect(fLen - 3, -h / 2, 3, h);
+  // crushed paper, bent
+  ctx.translate(fLen, 0);
+  ctx.rotate(bend);
+  const top = [], bot = [];
+  const n = 8;
+  for (let i = 0; i <= n; i++) {
+    const x = (paperLen * i) / n;
+    const crush = i > n * 0.45 ? 1 - 0.35 * ((i - n * 0.45) / (n * 0.55)) : 1;
+    top.push([x, -h / 2 * crush + (R() - 0.5) * 3]);
+    bot.push([x, h / 2 * crush + (R() - 0.5) * 3]);
+  }
+  ctx.beginPath(); ctx.moveTo(0, -h / 2);
+  for (const q of top) ctx.lineTo(q[0], q[1]);
+  for (let i = bot.length - 1; i >= 0; i--) ctx.lineTo(bot[i][0], bot[i][1]);
+  ctx.closePath();
+  const pg = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+  pg.addColorStop(0, '#e4e0d6'); pg.addColorStop(1, '#a8a398');
+  ctx.fillStyle = pg; ctx.fill();
+  ctx.strokeStyle = 'rgba(70,66,60,0.8)'; ctx.lineWidth = 1.4; ctx.stroke();
+  for (let i = 0; i < 7; i++) {
+    const x = 6 + R() * (paperLen - 12);
+    ctx.beginPath(); ctx.moveTo(x, -h / 2 + 3); ctx.lineTo(x + 4 + R() * 5, (R() - 0.5) * 6); ctx.lineTo(x + R() * 4, h / 2 - 3);
+    ctx.strokeStyle = 'rgba(120,114,104,0.6)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  // charred end: brown scorch fading into black, a crumb of grey ash
+  const ex = paperLen;
+  const cg = ctx.createLinearGradient(ex - 22, 0, ex + 2, 0);
+  cg.addColorStop(0, 'rgba(120,80,40,0)'); cg.addColorStop(0.45, 'rgba(110,70,35,0.8)'); cg.addColorStop(1, 'rgba(20,16,14,1)');
+  ctx.fillStyle = cg; ctx.fillRect(ex - 22, -h / 2, 24, h);
+  ctx.beginPath(); ctx.moveTo(ex - 2, -h * 0.34);
+  for (let i = 0; i <= 6; i++) ctx.lineTo(ex + 2 + R() * 5, -h * 0.34 + (h * 0.68 * i) / 6);
+  ctx.lineTo(ex - 2, h * 0.34); ctx.closePath(); ctx.fillStyle = '#141210'; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(ex + 6, 1, 6, 8, 0, 0, TAU); ctx.fillStyle = '#8c877e'; ctx.fill();
+  for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.arc(ex + 2 + R() * 9, (R() - 0.5) * 14, 1 + R(), 0, TAU); ctx.fillStyle = R() < 0.5 ? '#b0aaa0' : '#5a5650'; ctx.fill(); }
+  ctx.restore();
+}
+
+// A stone fireplace, 512 x 512, firebox open between x 130..382, y 200..470.
+function renderFireplace(canvas) {
+  canvas.width = 512; canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 512, 512);
+  const S = rng(SEED + 500), J = rng(SEED + 501);
+  // stones
+  const stone = (x, y, w, h) => {
+    const g = 26 + S() * 22;
+    ctx.beginPath(); ctx.roundRect(x + (S() - 0.5) * 3, y + (S() - 0.5) * 3, w, h, 6);
+    ctx.fillStyle = `rgb(${g},${g - 1},${g - 3})`; ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineWidth = 3; ctx.stroke();
+    for (let i = 0; i < w * h / 160; i++) {
+      const px = x + S() * w, py = y + S() * h, l = 4 + S() * 9;
+      stroke(ctx, S() < 0.3 ? 'rgba(120,116,108,0.35)' : 'rgba(5,5,5,0.5)', 1 + S(), px, py, px + l * 0.4, py - l * 0.3, px + l * 0.7, py - l * 0.7);
+    }
+    stroke(ctx, 'rgba(150,146,138,0.35)', 1.5, x + 4, y + 3, x + w / 2, y + 2, x + w - 4, y + 3);
+  };
+  for (let row = 0; row < 7; row++) {
+    const y = 120 + row * 52, off = row % 2 ? -30 : 0;
+    for (let x = 40 + off; x < 472; x += 64) {
+      if (x + 60 > 130 && x < 382 && y + 50 > 200) continue; // leave the firebox open
+      stone(Math.max(40, x), y, Math.min(60, 472 - Math.max(40, x)), 48);
+    }
+  }
+  // firebox: dark, deeper at the back
+  const fb = new Path2D();
+  fb.moveTo(130, 470); fb.lineTo(130, 260); fb.quadraticCurveTo(256, 170, 382, 260); fb.lineTo(382, 470); fb.closePath();
+  const ig = ctx.createLinearGradient(0, 200, 0, 470);
+  ig.addColorStop(0, '#060505'); ig.addColorStop(1, '#14100d');
+  ctx.fillStyle = ig; ctx.fill(fb);
+  ctx.save(); ctx.clip(fb);
+  for (let i = 0; i < 18; i++) { const y = 230 + i * 14; stroke(ctx, 'rgba(60,40,30,0.25)', 1, 140, y, 256, y + 2, 372, y); }
+  ctx.restore();
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 6; ctx.stroke(fb);
+  // arch stones
+  for (let i = 0; i <= 8; i++) {
+    const a = Math.PI + (Math.PI * i) / 8;
+    const cx = 256 + Math.cos(a) * 140, cy = 262 + Math.sin(a) * 72;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(a + Math.PI / 2);
+    stone(-18, -14, 36, 28); ctx.restore();
+  }
+  // logs
+  const log = (x0, y0, x1, y1, w) => {
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.strokeStyle = '#2a1f18'; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.stroke();
+    for (let i = 0; i < 10; i++) { const k = S(); stroke(ctx, 'rgba(10,8,6,0.8)', 2, lerp(x0, x1, k), lerp(y0, y1, k) - w * 0.3, lerp(x0, x1, k) + 8, lerp(y0, y1, k), lerp(x0, x1, k) + 16, lerp(y0, y1, k) - w * 0.25); }
+    ctx.beginPath(); ctx.ellipse(x1, y1, w * 0.3, w * 0.5, 0, 0, TAU); ctx.fillStyle = '#4a3828'; ctx.fill();
+  };
+  log(170, 455, 330, 440, 26); log(190, 438, 345, 458, 24);
+  // mantel and hearth
+  ctx.fillStyle = '#211f1c'; ctx.beginPath(); ctx.roundRect(8, 78, 496, 44, 6); ctx.fill();
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 4; ctx.stroke();
+  for (let i = 0; i < 400; i++) { const x = 10 + S() * 490, y = 80 + S() * 40; stroke(ctx, 'rgba(5,5,5,0.5)', 1.3, x, y, x + 8, y + 1, x + 16, y); }
+  stroke(ctx, 'rgba(160,156,148,0.45)', 2, 14, 82, 256, 80, 498, 82);
+  ctx.fillStyle = '#1d1b19'; ctx.beginPath(); ctx.roundRect(20, 470, 472, 38, 4); ctx.fill(); ctx.stroke();
+  for (let i = 0; i < 300; i++) { const x = 24 + S() * 460, y = 472 + S() * 34; stroke(ctx, 'rgba(5,5,5,0.5)', 1.3, x, y, x + 8, y + 1, x + 16, y); }
+  // a candle stub and a mug on the mantel, for coziness
+  ctx.fillStyle = '#cfc9bd'; ctx.fillRect(70, 50, 16, 30); ctx.fillStyle = '#2a2826'; ctx.fillRect(77, 42, 2, 9);
+  ctx.beginPath(); ctx.roundRect(400, 46, 34, 34, 4); ctx.fillStyle = '#3b3936'; ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.beginPath(); ctx.arc(436, 63, 9, -Math.PI / 2, Math.PI / 2); ctx.strokeStyle = '#3b3936'; ctx.lineWidth = 5; ctx.stroke();
+  const gr = grain(256);
+  ctx.save(); ctx.globalCompositeOperation = 'source-atop'; ctx.drawImage(gr, 0, 0); ctx.restore();
+}
+
+// Fire, frame i of 8, drawn in the fireplace's coordinates (512 x 512, transparent elsewhere).
+function renderFire(canvas, i) {
+  canvas.width = 512; canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 512, 512);
+  const t = i / 8;
+  const R = rng(SEED + 600);
+  const tongues = 9;
+  for (let k = 0; k < tongues; k++) {
+    const bx = 175 + (160 * k) / (tongues - 1) + (R() - 0.5) * 14;
+    const ph = R(), base = 70 + R() * 80;
+    const hgt = base * (0.65 + 0.35 * Math.sin(TAU * (t * (1 + (k % 3)) + ph)));
+    const sway = 14 * Math.sin(TAU * (t * 2 + ph * 1.7));
+    const w = 22 + R() * 16;
+    const by = 448;
+    const g = ctx.createLinearGradient(0, by, 0, by - hgt);
+    g.addColorStop(0, 'rgba(190,96,40,0.95)');
+    g.addColorStop(0.5, 'rgba(205,128,58,0.8)');
+    g.addColorStop(1, 'rgba(225,180,110,0.0)');
+    ctx.beginPath();
+    ctx.moveTo(bx - w, by);
+    ctx.bezierCurveTo(bx - w, by - hgt * 0.5, bx + sway - w * 0.3, by - hgt * 0.75, bx + sway, by - hgt);
+    ctx.bezierCurveTo(bx + sway + w * 0.3, by - hgt * 0.75, bx + w, by - hgt * 0.5, bx + w, by);
+    ctx.closePath();
+    ctx.fillStyle = g; ctx.fill();
+    // a lighter inner core
+    const c = ctx.createLinearGradient(0, by, 0, by - hgt * 0.6);
+    c.addColorStop(0, 'rgba(232,190,120,0.85)'); c.addColorStop(1, 'rgba(232,190,120,0)');
+    ctx.beginPath();
+    ctx.moveTo(bx - w * 0.4, by);
+    ctx.quadraticCurveTo(bx + sway * 0.5, by - hgt * 0.7, bx + w * 0.4, by);
+    ctx.fillStyle = c; ctx.fill();
+  }
+  // embers glowing in the logs
+  for (let e = 0; e < 26; e++) {
+    const x = 175 + R() * 165, y = 440 + R() * 22, a = 0.4 + 0.5 * Math.abs(Math.sin(TAU * (t + R())));
+    ctx.beginPath(); ctx.arc(x, y, 1.5 + R() * 3, 0, TAU); ctx.fillStyle = `rgba(220,120,50,${a})`; ctx.fill();
+  }
+  // sparks drifting up
+  for (let sp = 0; sp < 6; sp++) {
+    const ph = (t + R()) % 1, x = 200 + R() * 120 + Math.sin(ph * 9) * 10, y = 430 - ph * 200;
+    ctx.beginPath(); ctx.arc(x, y, 1.6, 0, TAU); ctx.fillStyle = `rgba(235,170,90,${(1 - ph) * 0.9})`; ctx.fill();
+  }
+}
+
+// Headphones in his body space: same canvas size and origin as a frame (origin at 0.5W, 0.57W, r = 0.29W).
+function renderHeadphones(canvas) {
+  const W = canvas.width;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, W);
+  const r = W * 0.29;
+  const J = rng(SEED + 700);
+  ctx.save();
+  ctx.translate(W * 0.5, W * 0.57);
+  ctx.lineCap = 'round';
+  // the band over the top of his fur
+  const band = (rad, col, w) => { ctx.beginPath(); ctx.arc(0, 0.02 * r, rad, Math.PI * 1.08, Math.PI * 1.92); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); };
+  band(r * 1.06, '#0a0a0a', r * 0.11);
+  band(r * 1.06, '#3a3835', r * 0.075);
+  band(r * 1.09, 'rgba(190,186,176,0.75)', r * 0.012);
+  band(r * 1.03, 'rgba(0,0,0,0.6)', r * 0.01);
+  // ear cups
+  for (const side of [-1, 1]) {
+    const cx = side * r * 0.95, cy = -0.02 * r;
+    ctx.beginPath(); ctx.ellipse(cx, cy - r * 0.2, r * 0.05, r * 0.12, 0, 0, TAU); ctx.fillStyle = '#2c2a28'; ctx.fill(); // slider
+    ctx.beginPath(); ctx.ellipse(cx, cy, r * 0.19, r * 0.27, side * 0.1, 0, TAU);
+    ctx.fillStyle = '#0d0d0c'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx + side * r * 0.03, cy, r * 0.15, r * 0.23, side * 0.1, 0, TAU);
+    const g = ctx.createRadialGradient(cx - r * 0.05, cy - r * 0.08, r * 0.02, cx, cy, r * 0.25);
+    g.addColorStop(0, '#5a5752'); g.addColorStop(1, '#262422');
+    ctx.fillStyle = g; ctx.fill();
+    for (let p = 0; p < 2; p++) {
+      ctx.beginPath(); ctx.ellipse(cx + side * r * 0.03 + (J() - 0.5) * 2, cy + (J() - 0.5) * 2, r * 0.15, r * 0.23, side * 0.1, 0, TAU);
+      ctx.strokeStyle = p ? 'rgba(0,0,0,0.8)' : 'rgba(200,196,186,0.6)'; ctx.lineWidth = r * (p ? 0.02 : 0.01); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(cx + side * r * 0.03, cy, r * 0.045, 0, TAU); ctx.fillStyle = 'rgba(180,176,168,0.7)'; ctx.fill();
+  }
+  // the cord, dangling from the left cup
+  ctx.beginPath(); ctx.moveTo(-r * 0.95, r * 0.24);
+  ctx.bezierCurveTo(-r * 0.9, r * 0.6, -r * 1.15, r * 0.7, -r * 0.95, r * 1.05);
+  ctx.strokeStyle = 'rgba(40,39,37,0.95)'; ctx.lineWidth = r * 0.025; ctx.stroke();
+  ctx.restore();
+  const gr = grain(W);
+  ctx.save(); ctx.globalCompositeOperation = 'source-atop'; ctx.drawImage(gr, 0, 0); ctx.restore();
+}
+
 // ---------- the clips ----------
 // Each clip: { fps, frames, pose(i, t) } where t = i / frames in [0,1). Every clip loops.
 const L = (pairs, t) => { // piecewise-linear keyframes [[t, v], ...]
@@ -802,6 +1028,13 @@ const CLIPS = {
       mouth: 0.4 + 0.4 * d, y: 0.04 * d, gLy: -0.1, gRy: -0.1, sway: TAU * t });
   } },
 
+  // headphones on: nodding to the beat, eyes closed, almost smiling
+  vibing: { fps: 8, frames: 16, pose: (i, t) => {
+    const beat = Math.abs(Math.sin(Math.PI * 2 * t)); // two nods per loop
+    return pose({ lidL: 0.96, lidR: 0.97, mouth: 0.75, y: 0.05 * beat - 0.02, squash: 1 - 0.03 * beat,
+      tilt: 7 * Math.sin(TAU * t), notes: 1, nT: t, sway: TAU * t * 2 });
+  } },
+
 };
 
-window.SOOT = { CLIPS, renderFrame, renderWindowFrame, pose };
+window.SOOT = { CLIPS, renderFrame, renderWindowFrame, renderButt, renderFireplace, renderFire, renderHeadphones, pose };

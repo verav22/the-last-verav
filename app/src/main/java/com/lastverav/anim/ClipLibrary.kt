@@ -18,7 +18,7 @@ object ClipLibrary {
             R.drawable.verav_idle_09,
             R.drawable.verav_idle_10,
             R.drawable.verav_idle_11,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 1.17f, 1.0186f, 0f, 0.0225f, 2.39f, 1.0198f, 0f, 0.039f, 2.98f, 1.0156f, 0f, 0.045f, 2.76f, 1.0072f, 0f, 0.039f, 1.81f, 0.997f, 0f, 0.0225f, 0.37f, 0.9875f, 0f, 0f, -1.17f, 0.9814f, 0f, -0.0225f, -2.39f, 0.9802f, 0f, -0.039f, -2.98f, 0.9844f, 0f, -0.045f, -2.76f, 0.9928f, 0f, -0.039f, -1.81f, 1.003f, 0f, -0.0225f, -0.37f, 1.0125f)),
         Clip("still", fps = 6, frames = intArrayOf(
             R.drawable.verav_still_00,
             R.drawable.verav_still_01,
@@ -26,7 +26,7 @@ object ClipLibrary {
             R.drawable.verav_still_03,
             R.drawable.verav_still_04,
             R.drawable.verav_still_05,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)),
         Clip("drift", fps = 8, frames = intArrayOf(
             R.drawable.verav_drift_00,
             R.drawable.verav_drift_01,
@@ -44,7 +44,7 @@ object ClipLibrary {
             R.drawable.verav_drift_13,
             R.drawable.verav_drift_14,
             R.drawable.verav_drift_15,
-        )),
+        ), xform = floatArrayOf(0f, 0.0288f, -10f, 1f, 0.1339f, 0.0576f, -9.24f, 1f, 0.2475f, 0.0527f, -7.07f, 1f, 0.3234f, 0.0169f, -3.83f, 1f, 0.35f, -0.0288f, 0f, 1f, 0.3234f, -0.0576f, 3.83f, 1f, 0.2475f, -0.0527f, 7.07f, 1f, 0.1339f, -0.0169f, 9.24f, 1f, 0f, 0.0288f, 10f, 1f, -0.1339f, 0.0576f, 9.24f, 1f, -0.2475f, 0.0527f, 7.07f, 1f, -0.3234f, 0.0169f, 3.83f, 1f, -0.35f, -0.0288f, 0f, 1f, -0.3234f, -0.0576f, -3.83f, 1f, -0.2475f, -0.0527f, -7.07f, 1f, -0.1339f, -0.0169f, -9.24f, 1f)),
         Clip("offscreen", fps = 8, frames = intArrayOf(
             R.drawable.verav_offscreen_00,
             R.drawable.verav_offscreen_01,
@@ -70,7 +70,7 @@ object ClipLibrary {
             R.drawable.verav_offscreen_21,
             R.drawable.verav_offscreen_22,
             R.drawable.verav_offscreen_23,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0.168f, 0.0354f, -1.94f, 1f, 0.6036f, 0.05f, -3.89f, 1f, 1.2037f, 0.0354f, -5.83f, 1f, 1.8656f, 0f, -7.78f, 1f, 2.4863f, -0.0354f, -9.72f, 1f, 2.963f, -0.05f, -11.67f, 1f, 3.1927f, -0.0354f, -13.61f, 1f, 99f, 0f, 0f, 1f, 99f, 0.0354f, 0f, 1f, 99f, 0.05f, 0f, 1f, 99f, 0.0354f, 0f, 1f, 99f, 0f, 0f, 1f, 99f, -0.0354f, 0f, 1f, 99f, -0.05f, 0f, 1f, -3.1643f, -0.0354f, 9.38f, 1f, -2.9635f, 0f, 8.33f, 1f, -2.6237f, 0.0354f, 7.29f, 1f, -2.1882f, 0.05f, 6.25f, 1f, -1.7006f, 0.0354f, 5.21f, 1f, -1.2042f, 0f, 4.17f, 1f, -0.7425f, -0.0354f, 3.13f, 1f, -0.359f, -0.05f, 2.08f, 1f, -0.097f, -0.0354f, 1.04f, 1f)),
         Clip("blink", fps = 10, frames = intArrayOf(
             R.drawable.verav_blink_00,
             R.drawable.verav_blink_01,
@@ -80,7 +80,7 @@ object ClipLibrary {
             R.drawable.verav_blink_05,
             R.drawable.verav_blink_06,
             R.drawable.verav_blink_07,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0.0141f, 0f, 1f, 0f, 0.02f, 0f, 1f, 0f, 0.0141f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, -0.0141f, 0f, 1f, 0f, -0.02f, 0f, 1f, 0f, -0.0141f, 0f, 1f)),
         Clip("look_around", fps = 8, frames = intArrayOf(
             R.drawable.verav_look_around_00,
             R.drawable.verav_look_around_01,
@@ -102,7 +102,7 @@ object ClipLibrary {
             R.drawable.verav_look_around_17,
             R.drawable.verav_look_around_18,
             R.drawable.verav_look_around_19,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, -0.015f, 0.0093f, -3f, 1f, -0.027f, 0.0176f, -5.4f, 1f, -0.0276f, 0.0243f, -5.52f, 1f, -0.027f, 0.0285f, -5.4f, 1f, -0.027f, 0.03f, -5.4f, 1f, -0.012f, 0.0285f, -2.4f, 1f, 0.009f, 0.0243f, 1.8f, 1f, 0.027f, 0.0176f, 5.4f, 1f, 0.0276f, 0.0093f, 5.52f, 1f, 0.027f, 0f, 5.4f, 1f, 0.027f, -0.0093f, 5.4f, 1f, 0.018f, -0.0176f, 3.6f, 1f, 0.009f, -0.0243f, 1.8f, 1f, 0.009f, -0.0285f, 1.8f, 1f, 0.0096f, -0.03f, 1.92f, 1f, 0.009f, -0.0285f, 1.8f, 1f, 0.003f, -0.0243f, 0.6f, 1f, 0f, -0.0176f, 0f, 1f, 0f, -0.0093f, 0f, 1f)),
         Clip("look_at_user", fps = 6, frames = intArrayOf(
             R.drawable.verav_look_at_user_00,
             R.drawable.verav_look_at_user_01,
@@ -112,7 +112,7 @@ object ClipLibrary {
             R.drawable.verav_look_at_user_05,
             R.drawable.verav_look_at_user_06,
             R.drawable.verav_look_at_user_07,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1.02f, 0f, 0.0141f, 0f, 1.02f, 0f, 0.02f, 0f, 1.02f, 0f, 0.0141f, 0f, 1.02f, 0f, 0f, 0f, 1.02f, 0f, -0.0141f, 0f, 1.02f, 0f, -0.02f, 0f, 1.02f, 0f, -0.0141f, 0f, 1.02f)),
         Clip("eye_roll", fps = 8, frames = intArrayOf(
             R.drawable.verav_eye_roll_00,
             R.drawable.verav_eye_roll_01,
@@ -126,7 +126,7 @@ object ClipLibrary {
             R.drawable.verav_eye_roll_09,
             R.drawable.verav_eye_roll_10,
             R.drawable.verav_eye_roll_11,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, -0.37f, 1f, 0f, 0f, -5f, 1f, 0f, 0f, -5f, 1f, 0f, 0f, -5f, 1f, 0f, 0f, -5f, 1f, 0f, 0f, -5f, 1f, 0f, 0f, -5f, 1f, 0f, 0f, -5f, 1f, 0f, 0f, -2.09f, 1f, 0f, 0f, 0f, 1f)),
         Clip("stare_void", fps = 6, frames = intArrayOf(
             R.drawable.verav_stare_void_00,
             R.drawable.verav_stare_void_01,
@@ -136,7 +136,7 @@ object ClipLibrary {
             R.drawable.verav_stare_void_05,
             R.drawable.verav_stare_void_06,
             R.drawable.verav_stare_void_07,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1.0071f, 0f, 0f, 0f, 1.01f, 0f, 0f, 0f, 1.0071f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0.9929f, 0f, 0f, 0f, 0.99f, 0f, 0f, 0f, 0.9929f)),
         Clip("window", fps = 6, frames = intArrayOf(
             R.drawable.verav_window_00,
             R.drawable.verav_window_01,
@@ -150,7 +150,7 @@ object ClipLibrary {
             R.drawable.verav_window_09,
             R.drawable.verav_window_10,
             R.drawable.verav_window_11,
-        )),
+        ), xform = floatArrayOf(0.03f, 0f, -7f, 1f, 0.03f, 0.01f, -7f, 1f, 0.03f, 0.0173f, -7f, 1f, 0.03f, 0.02f, -7f, 1f, 0.03f, 0.0173f, -7f, 1f, 0.03f, 0.01f, -7f, 1f, 0.03f, 0f, -7f, 1f, 0.03f, -0.01f, -7f, 1f, 0.03f, -0.0173f, -7f, 1f, 0.03f, -0.02f, -7f, 1f, 0.03f, -0.0173f, -7f, 1f, 0.03f, -0.01f, -7f, 1f)),
         Clip("falling_asleep", fps = 6, frames = intArrayOf(
             R.drawable.verav_falling_asleep_00,
             R.drawable.verav_falling_asleep_01,
@@ -166,7 +166,7 @@ object ClipLibrary {
             R.drawable.verav_falling_asleep_11,
             R.drawable.verav_falling_asleep_12,
             R.drawable.verav_falling_asleep_13,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0.002f, 0.18f, 0.9996f, 0f, 0.0075f, 0.68f, 0.9985f, 0f, 0.0159f, 1.43f, 0.9968f, 0f, 0.0263f, 2.37f, 0.9947f, 0f, 0.0381f, 3.43f, 0.9924f, 0f, 0.0506f, 4.56f, 0.9899f, 0f, 0.0631f, 5.68f, 0.9874f, 0f, 0.0748f, 6.73f, 0.985f, 0f, 0.0851f, 7.66f, 0.983f, 0f, 0.0932f, 8.38f, 0.9814f, 0f, 0.0984f, 8.85f, 0.9803f, 0f, 0.1f, 9f, 0.98f, 0f, 0.1f, 9f, 0.98f)),
         Clip("sleep", fps = 6, frames = intArrayOf(
             R.drawable.verav_sleep_00,
             R.drawable.verav_sleep_01,
@@ -180,7 +180,7 @@ object ClipLibrary {
             R.drawable.verav_sleep_09,
             R.drawable.verav_sleep_10,
             R.drawable.verav_sleep_11,
-        )),
+        ), xform = floatArrayOf(0f, 0.1299f, 9f, 1f, 0f, 0.127f, 10f, 1.0225f, 0f, 0.1168f, 10.73f, 1.039f, 0f, 0.1021f, 11f, 1.045f, 0f, 0.0869f, 10.73f, 1.039f, 0f, 0.0751f, 10f, 1.0225f, 0f, 0.0701f, 9f, 1f, 0f, 0.073f, 8f, 0.9775f, 0f, 0.0832f, 7.27f, 0.961f, 0f, 0.0979f, 7f, 0.955f, 0f, 0.1131f, 7.27f, 0.961f, 0f, 0.1249f, 8f, 0.9775f)),
         Clip("wake_up", fps = 10, frames = intArrayOf(
             R.drawable.verav_wake_up_00,
             R.drawable.verav_wake_up_01,
@@ -194,7 +194,7 @@ object ClipLibrary {
             R.drawable.verav_wake_up_09,
             R.drawable.verav_wake_up_10,
             R.drawable.verav_wake_up_11,
-        )),
+        ), xform = floatArrayOf(0f, 0.1f, 9f, 1f, 0f, 0.1f, 9f, 1f, 0f, 0.1f, 9f, 1f, 0f, -0.02f, 0f, 1.1f, 0f, -0.06f, 0f, 1.1f, 0f, 0f, 0f, 1.1f, 0f, 0.04f, 0f, 1f, 0f, 0.07f, 0f, 1f, 0f, 0.1f, 0f, 1f, 0f, 0.1f, 0f, 1f, 0f, 0.1f, 0f, 1f, 0f, 0.1f, 0f, 1f)),
         Clip("upside_down", fps = 8, frames = intArrayOf(
             R.drawable.verav_upside_down_00,
             R.drawable.verav_upside_down_01,
@@ -212,7 +212,7 @@ object ClipLibrary {
             R.drawable.verav_upside_down_13,
             R.drawable.verav_upside_down_14,
             R.drawable.verav_upside_down_15,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0.0354f, 28.13f, 1f, 0f, 0.05f, 90f, 1f, 0f, 0.0354f, 151.88f, 1f, 0f, 0f, 180f, 1f, 0f, -0.0354f, 177.17f, 1f, 0f, -0.05f, 176f, 1f, 0f, -0.0354f, 177.17f, 1f, 0f, 0f, 180f, 1f, 0f, 0.0354f, 182.83f, 1f, 0f, 0.05f, 184f, 1f, 0f, 0.0354f, 182.83f, 1f, 0f, 0f, 180f, 1f, 0f, -0.0354f, 208.13f, 1f, 0f, -0.05f, 270f, 1f, 0f, -0.0354f, 331.88f, 1f)),
         Clip("smoke_hold", fps = 8, frames = intArrayOf(
             R.drawable.verav_smoke_hold_00,
             R.drawable.verav_smoke_hold_01,
@@ -230,7 +230,7 @@ object ClipLibrary {
             R.drawable.verav_smoke_hold_13,
             R.drawable.verav_smoke_hold_14,
             R.drawable.verav_smoke_hold_15,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0.0134f, 0.77f, 1f, 0f, 0.0247f, 1.41f, 1f, 0f, 0.0323f, 1.85f, 1f, 0f, 0.035f, 2f, 1f, 0f, 0.0323f, 1.85f, 1f, 0f, 0.0247f, 1.41f, 1f, 0f, 0.0134f, 0.77f, 1f, 0f, 0f, 0f, 1f, 0f, -0.0134f, -0.77f, 1f, 0f, -0.0247f, -1.41f, 1f, 0f, -0.0323f, -1.85f, 1f, 0f, -0.035f, -2f, 1f, 0f, -0.0323f, -1.85f, 1f, 0f, -0.0247f, -1.41f, 1f, 0f, -0.0134f, -0.77f, 1f)),
         Clip("smoking", fps = 8, frames = intArrayOf(
             R.drawable.verav_smoking_00,
             R.drawable.verav_smoking_01,
@@ -248,7 +248,7 @@ object ClipLibrary {
             R.drawable.verav_smoking_13,
             R.drawable.verav_smoking_14,
             R.drawable.verav_smoking_15,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0.0115f, 0f, 1f, 0f, 0.0212f, 0f, 1.0015f, 0f, 0.0277f, 0f, 1.0155f, 0f, 0.03f, 0f, 1.0356f, 0f, 0.0277f, 0f, 1.0517f, 0f, 0.0212f, 0f, 1.055f, 0f, 0.0115f, 0f, 1.055f, 0f, 0f, 0f, 1.055f, 0f, -0.0115f, 0f, 1.055f, 0f, -0.0212f, 0f, 1.0535f, 0f, -0.0277f, 0f, 1.0395f, 0f, -0.03f, 0f, 1.0194f, 0f, -0.0277f, 0f, 1.0033f, 0f, -0.0212f, 0f, 1f, 0f, -0.0115f, 0f, 1f)),
         Clip("exhaling", fps = 8, frames = intArrayOf(
             R.drawable.verav_exhaling_00,
             R.drawable.verav_exhaling_01,
@@ -266,7 +266,7 @@ object ClipLibrary {
             R.drawable.verav_exhaling_13,
             R.drawable.verav_exhaling_14,
             R.drawable.verav_exhaling_15,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0.0077f, 0f, 0.9844f, 0f, 0.0141f, 0f, 0.9694f, 0f, 0.0185f, 0f, 0.9556f, 0f, 0.02f, 0f, 0.9434f, 0f, 0.0185f, 0f, 0.9335f, 0f, 0.0141f, 0f, 0.9261f, 0f, 0.0077f, 0f, 0.9215f, 0f, 0f, 0f, 0.92f, 0f, -0.0077f, 0f, 0.9215f, 0f, -0.0141f, 0f, 0.9261f, 0f, -0.0185f, 0f, 0.9335f, 0f, -0.02f, 0f, 0.9434f, 0f, -0.0185f, 0f, 0.9556f, 0f, -0.0141f, 0f, 0.9694f, 0f, -0.0077f, 0f, 0.9844f)),
         Clip("smoke_ring", fps = 8, frames = intArrayOf(
             R.drawable.verav_smoke_ring_00,
             R.drawable.verav_smoke_ring_01,
@@ -284,7 +284,7 @@ object ClipLibrary {
             R.drawable.verav_smoke_ring_13,
             R.drawable.verav_smoke_ring_14,
             R.drawable.verav_smoke_ring_15,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0.0077f, 0f, 0.95f, 0f, 0.0141f, 0f, 0.95f, 0f, 0.0185f, 0f, 0.95f, 0f, 0.02f, 0f, 0.975f, 0f, 0.0185f, 0f, 1f, 0f, 0.0141f, 0f, 1f, 0f, 0.0077f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, -0.0077f, 0f, 1f, 0f, -0.0141f, 0f, 1f, 0f, -0.0185f, 0f, 1f, 0f, -0.02f, 0f, 1f, 0f, -0.0185f, 0f, 1f, 0f, -0.0141f, 0f, 1f, 0f, -0.0077f, 0f, 1f)),
         Clip("window_right", fps = 6, frames = intArrayOf(
             R.drawable.verav_window_right_00,
             R.drawable.verav_window_right_01,
@@ -298,7 +298,7 @@ object ClipLibrary {
             R.drawable.verav_window_right_09,
             R.drawable.verav_window_right_10,
             R.drawable.verav_window_right_11,
-        )),
+        ), xform = floatArrayOf(-0.03f, 0f, 7f, 1f, -0.03f, 0.01f, 7f, 1f, -0.03f, 0.0173f, 7f, 1f, -0.03f, 0.02f, 7f, 1f, -0.03f, 0.0173f, 7f, 1f, -0.03f, 0.01f, 7f, 1f, -0.03f, 0f, 7f, 1f, -0.03f, -0.01f, 7f, 1f, -0.03f, -0.0173f, 7f, 1f, -0.03f, -0.02f, 7f, 1f, -0.03f, -0.0173f, 7f, 1f, -0.03f, -0.01f, 7f, 1f)),
         Clip("glance_left", fps = 6, frames = intArrayOf(
             R.drawable.verav_glance_left_00,
             R.drawable.verav_glance_left_01,
@@ -306,7 +306,7 @@ object ClipLibrary {
             R.drawable.verav_glance_left_03,
             R.drawable.verav_glance_left_04,
             R.drawable.verav_glance_left_05,
-        )),
+        ), xform = floatArrayOf(0f, 0f, -5f, 1f, 0f, 0f, -5f, 1f, 0f, 0f, -5f, 1f, 0f, 0f, -5f, 1f, 0f, 0f, -5f, 1f, 0f, 0f, -5f, 1f)),
         Clip("glance_right", fps = 6, frames = intArrayOf(
             R.drawable.verav_glance_right_00,
             R.drawable.verav_glance_right_01,
@@ -314,7 +314,7 @@ object ClipLibrary {
             R.drawable.verav_glance_right_03,
             R.drawable.verav_glance_right_04,
             R.drawable.verav_glance_right_05,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 5f, 1f, 0f, 0f, 5f, 1f, 0f, 0f, 5f, 1f, 0f, 0f, 5f, 1f, 0f, 0f, 5f, 1f, 0f, 0f, 5f, 1f)),
         Clip("glance_up", fps = 6, frames = intArrayOf(
             R.drawable.verav_glance_up_00,
             R.drawable.verav_glance_up_01,
@@ -322,7 +322,7 @@ object ClipLibrary {
             R.drawable.verav_glance_up_03,
             R.drawable.verav_glance_up_04,
             R.drawable.verav_glance_up_05,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)),
         Clip("glance_down", fps = 6, frames = intArrayOf(
             R.drawable.verav_glance_down_00,
             R.drawable.verav_glance_down_01,
@@ -330,7 +330,7 @@ object ClipLibrary {
             R.drawable.verav_glance_down_03,
             R.drawable.verav_glance_down_04,
             R.drawable.verav_glance_down_05,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)),
         Clip("unimpressed", fps = 6, frames = intArrayOf(
             R.drawable.verav_unimpressed_00,
             R.drawable.verav_unimpressed_01,
@@ -340,7 +340,7 @@ object ClipLibrary {
             R.drawable.verav_unimpressed_05,
             R.drawable.verav_unimpressed_06,
             R.drawable.verav_unimpressed_07,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0.0106f, 0f, 1f, 0f, 0.015f, 0f, 1f, 0f, 0.0106f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, -0.0106f, 0f, 1f, 0f, -0.015f, 0f, 1f, 0f, -0.0106f, 0f, 1f)),
         Clip("flip_turn", fps = 10, frames = intArrayOf(
             R.drawable.verav_flip_turn_00,
             R.drawable.verav_flip_turn_01,
@@ -352,7 +352,7 @@ object ClipLibrary {
             R.drawable.verav_flip_turn_07,
             R.drawable.verav_flip_turn_08,
             R.drawable.verav_flip_turn_09,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1.06f, 0f, 0f, 5.04f, 1.06f, 0f, 0f, 18.72f, 1.06f, 0f, 0f, 38.88f, 1.06f, 0f, 0f, 63.36f, 1.06f, 0f, 0f, 90f, 1.06f, 0f, 0f, 116.64f, 1.06f, 0f, 0f, 141.12f, 1.06f, 0f, 0f, 161.28f, 1.06f, 0f, 0f, 174.96f, 1.06f)),
         Clip("flip_hold", fps = 6, frames = intArrayOf(
             R.drawable.verav_flip_hold_00,
             R.drawable.verav_flip_hold_01,
@@ -362,7 +362,7 @@ object ClipLibrary {
             R.drawable.verav_flip_hold_05,
             R.drawable.verav_flip_hold_06,
             R.drawable.verav_flip_hold_07,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 180f, 1f, 0f, -0.0212f, 182.12f, 1f, 0f, -0.03f, 183f, 1f, 0f, -0.0212f, 182.12f, 1f, 0f, 0f, 180f, 1f, 0f, 0.0212f, 177.88f, 1f, 0f, 0.03f, 177f, 1f, 0f, 0.0212f, 177.88f, 1f)),
         Clip("flip_back", fps = 10, frames = intArrayOf(
             R.drawable.verav_flip_back_00,
             R.drawable.verav_flip_back_01,
@@ -374,7 +374,7 @@ object ClipLibrary {
             R.drawable.verav_flip_back_07,
             R.drawable.verav_flip_back_08,
             R.drawable.verav_flip_back_09,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 180f, 1f, 0f, 0f, 185.04f, 1f, 0f, 0f, 198.72f, 1f, 0f, 0f, 218.88f, 1f, 0f, 0f, 243.36f, 1f, 0f, 0f, 270f, 1f, 0f, 0f, 296.64f, 1f, 0f, 0f, 321.12f, 1f, 0f, 0f, 341.28f, 1f, 0f, 0f, 354.96f, 1f)),
         Clip("bored", fps = 6, frames = intArrayOf(
             R.drawable.verav_bored_00,
             R.drawable.verav_bored_01,
@@ -388,7 +388,7 @@ object ClipLibrary {
             R.drawable.verav_bored_09,
             R.drawable.verav_bored_10,
             R.drawable.verav_bored_11,
-        )),
+        ), xform = floatArrayOf(0f, 0.08f, -6f, 0.95f, 0f, 0.08f, -5f, 0.9575f, 0f, 0.08f, -4.27f, 0.963f, 0f, 0.08f, -4f, 0.965f, 0f, 0.08f, -4.27f, 0.963f, 0f, 0.08f, -5f, 0.9575f, 0f, 0.08f, -6f, 0.95f, 0f, 0.08f, -7f, 0.9425f, 0f, 0.08f, -7.73f, 0.937f, 0f, 0.08f, -8f, 0.935f, 0f, 0.08f, -7.73f, 0.937f, 0f, 0.08f, -7f, 0.9425f)),
         Clip("annoyed", fps = 8, frames = intArrayOf(
             R.drawable.verav_annoyed_00,
             R.drawable.verav_annoyed_01,
@@ -398,7 +398,7 @@ object ClipLibrary {
             R.drawable.verav_annoyed_05,
             R.drawable.verav_annoyed_06,
             R.drawable.verav_annoyed_07,
-        )),
+        ), xform = floatArrayOf(-0.06f, 0f, -10f, 0.97f, -0.06f, 0f, -10f, 0.97f, 0f, 0f, -4f, 0.97f, 0f, 0f, -4f, 0.97f, 0f, 0f, -4f, 0.97f, 0f, 0f, -4f, 0.97f, 0f, 0f, -4f, 0.97f, 0f, 0f, -4f, 0.97f)),
         Clip("funny_cross_eyed", fps = 8, frames = intArrayOf(
             R.drawable.verav_funny_cross_eyed_00,
             R.drawable.verav_funny_cross_eyed_01,
@@ -406,7 +406,7 @@ object ClipLibrary {
             R.drawable.verav_funny_cross_eyed_03,
             R.drawable.verav_funny_cross_eyed_04,
             R.drawable.verav_funny_cross_eyed_05,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1.03f, 0f, 0f, 3.46f, 1.03f, 0f, 0f, 3.46f, 1.03f, 0f, 0f, 0f, 1.03f, 0f, 0f, -3.46f, 1.03f, 0f, 0f, -3.46f, 1.03f)),
         Clip("funny_startled", fps = 8, frames = intArrayOf(
             R.drawable.verav_funny_startled_00,
             R.drawable.verav_funny_startled_01,
@@ -414,7 +414,7 @@ object ClipLibrary {
             R.drawable.verav_funny_startled_03,
             R.drawable.verav_funny_startled_04,
             R.drawable.verav_funny_startled_05,
-        )),
+        ), xform = floatArrayOf(0f, -0.06f, 0f, 1.1f, 0f, -0.06f, 0f, 1.1173f, 0f, -0.06f, 0f, 1.0827f, 0f, -0.06f, 0f, 1.1f, 0f, -0.06f, 0f, 1.1173f, 0f, -0.06f, 0f, 1.0827f)),
         Clip("funny_skeptical", fps = 6, frames = intArrayOf(
             R.drawable.verav_funny_skeptical_00,
             R.drawable.verav_funny_skeptical_01,
@@ -422,7 +422,7 @@ object ClipLibrary {
             R.drawable.verav_funny_skeptical_03,
             R.drawable.verav_funny_skeptical_04,
             R.drawable.verav_funny_skeptical_05,
-        )),
+        ), xform = floatArrayOf(0f, 0f, -8f, 1f, 0f, 0f, -6.7f, 1f, 0f, 0f, -6.7f, 1f, 0f, 0f, -8f, 1f, 0f, 0f, -9.3f, 1f, 0f, 0f, -9.3f, 1f)),
         Clip("funny_dizzy", fps = 8, frames = intArrayOf(
             R.drawable.verav_funny_dizzy_00,
             R.drawable.verav_funny_dizzy_01,
@@ -432,7 +432,7 @@ object ClipLibrary {
             R.drawable.verav_funny_dizzy_05,
             R.drawable.verav_funny_dizzy_06,
             R.drawable.verav_funny_dizzy_07,
-        )),
+        ), xform = floatArrayOf(0.04f, 0f, 0f, 1f, 0.0283f, 0f, 4.95f, 1f, 0f, 0f, 7f, 1f, -0.0283f, 0f, 4.95f, 1f, -0.04f, 0f, 0f, 1f, -0.0283f, 0f, -4.95f, 1f, 0f, 0f, -7f, 1f, 0.0283f, 0f, -4.95f, 1f)),
         Clip("funny_squish", fps = 8, frames = intArrayOf(
             R.drawable.verav_funny_squish_00,
             R.drawable.verav_funny_squish_01,
@@ -442,7 +442,7 @@ object ClipLibrary {
             R.drawable.verav_funny_squish_05,
             R.drawable.verav_funny_squish_06,
             R.drawable.verav_funny_squish_07,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0f, -0.0424f, 0f, 1.1202f, 0f, -0.06f, 0f, 1.17f, 0f, -0.0424f, 0f, 1.1202f, 0f, 0f, 0f, 1f, 0f, 0.0424f, 0f, 0.8798f, 0f, 0.06f, 0f, 0.83f, 0f, 0.0424f, 0f, 0.8798f)),
         Clip("idle_ok", fps = 8, frames = intArrayOf(
             R.drawable.verav_idle_ok_00,
             R.drawable.verav_idle_ok_01,
@@ -456,7 +456,7 @@ object ClipLibrary {
             R.drawable.verav_idle_ok_09,
             R.drawable.verav_idle_ok_10,
             R.drawable.verav_idle_ok_11,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 1.95f, 1.028f, 0f, 0.03f, 3.99f, 1.0297f, 0f, 0.052f, 4.96f, 1.0234f, 0f, 0.06f, 4.61f, 1.0109f, 0f, 0.052f, 3.01f, 0.9954f, 0f, 0.03f, 0.62f, 0.9812f, 0f, 0f, -1.95f, 0.972f, 0f, -0.03f, -3.99f, 0.9703f, 0f, -0.052f, -4.96f, 0.9766f, 0f, -0.06f, -4.61f, 0.9891f, 0f, -0.052f, -3.01f, 1.0046f, 0f, -0.03f, -0.62f, 1.0188f)),
         Clip("still_ok", fps = 6, frames = intArrayOf(
             R.drawable.verav_still_ok_00,
             R.drawable.verav_still_ok_01,
@@ -464,7 +464,7 @@ object ClipLibrary {
             R.drawable.verav_still_ok_03,
             R.drawable.verav_still_ok_04,
             R.drawable.verav_still_ok_05,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)),
         Clip("look_at_user_ok", fps = 6, frames = intArrayOf(
             R.drawable.verav_look_at_user_ok_00,
             R.drawable.verav_look_at_user_ok_01,
@@ -474,7 +474,7 @@ object ClipLibrary {
             R.drawable.verav_look_at_user_ok_05,
             R.drawable.verav_look_at_user_ok_06,
             R.drawable.verav_look_at_user_ok_07,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 6f, 1f, 0f, 0.0141f, 6f, 1f, 0f, 0.02f, 6f, 1f, 0f, 0.0141f, 6f, 1f, 0f, 0f, 6f, 1f, 0f, -0.0141f, 6f, 1f, 0f, -0.02f, 6f, 1f, 0f, -0.0141f, 6f, 1f)),
         Clip("humming", fps = 8, frames = intArrayOf(
             R.drawable.verav_humming_00,
             R.drawable.verav_humming_01,
@@ -492,7 +492,7 @@ object ClipLibrary {
             R.drawable.verav_humming_13,
             R.drawable.verav_humming_14,
             R.drawable.verav_humming_15,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0.0153f, 0.0283f, 3.83f, 1.0177f, 0.0283f, 0.04f, 7.07f, 1.025f, 0.037f, 0.0283f, 9.24f, 1.0177f, 0.04f, 0f, 10f, 1f, 0.037f, -0.0283f, 9.24f, 0.9823f, 0.0283f, -0.04f, 7.07f, 0.975f, 0.0153f, -0.0283f, 3.83f, 0.9823f, 0f, 0f, 0f, 1f, -0.0153f, 0.0283f, -3.83f, 1.0177f, -0.0283f, 0.04f, -7.07f, 1.025f, -0.037f, 0.0283f, -9.24f, 1.0177f, -0.04f, 0f, -10f, 1f, -0.037f, -0.0283f, -9.24f, 0.9823f, -0.0283f, -0.04f, -7.07f, 0.975f, -0.0153f, -0.0283f, -3.83f, 0.9823f)),
         Clip("content_sigh", fps = 8, frames = intArrayOf(
             R.drawable.verav_content_sigh_00,
             R.drawable.verav_content_sigh_01,
@@ -506,7 +506,25 @@ object ClipLibrary {
             R.drawable.verav_content_sigh_09,
             R.drawable.verav_content_sigh_10,
             R.drawable.verav_content_sigh_11,
-        )),
+        ), xform = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1.035f, 0f, 0f, 0f, 1.06f, 0f, 0.0062f, 0f, 1.0319f, 0f, 0.0296f, 0f, 0.9428f, 0f, 0.04f, 0f, 0.92f, 0f, 0.04f, 0f, 0.92f, 0f, 0.04f, 0f, 0.92f, 0f, 0.035f, 0f, 0.9301f, 0f, 0.02f, 0f, 0.96f, 0f, 0.005f, 0f, 0.9899f, 0f, 0f, 0f, 1f)),
+        Clip("vibing", fps = 8, frames = intArrayOf(
+            R.drawable.verav_vibing_00,
+            R.drawable.verav_vibing_01,
+            R.drawable.verav_vibing_02,
+            R.drawable.verav_vibing_03,
+            R.drawable.verav_vibing_04,
+            R.drawable.verav_vibing_05,
+            R.drawable.verav_vibing_06,
+            R.drawable.verav_vibing_07,
+            R.drawable.verav_vibing_08,
+            R.drawable.verav_vibing_09,
+            R.drawable.verav_vibing_10,
+            R.drawable.verav_vibing_11,
+            R.drawable.verav_vibing_12,
+            R.drawable.verav_vibing_13,
+            R.drawable.verav_vibing_14,
+            R.drawable.verav_vibing_15,
+        ), xform = floatArrayOf(0f, -0.02f, 0f, 1f, 0f, -0.0009f, 2.68f, 0.9885f, 0f, 0.0154f, 4.95f, 0.9788f, 0f, 0.0262f, 6.47f, 0.9723f, 0f, 0.03f, 7f, 0.97f, 0f, 0.0262f, 6.47f, 0.9723f, 0f, 0.0154f, 4.95f, 0.9788f, 0f, -0.0009f, 2.68f, 0.9885f, 0f, -0.02f, 0f, 1f, 0f, -0.0009f, -2.68f, 0.9885f, 0f, 0.0154f, -4.95f, 0.9788f, 0f, 0.0262f, -6.47f, 0.9723f, 0f, 0.03f, -7f, 0.97f, 0f, 0.0262f, -6.47f, 0.9723f, 0f, 0.0154f, -4.95f, 0.9788f, 0f, -0.0009f, -2.68f, 0.9885f)),
     )
     private val byName = all.associateBy { it.name }
     operator fun get(name: String): Clip = byName.getValue(name)

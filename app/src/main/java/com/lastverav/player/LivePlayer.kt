@@ -21,13 +21,36 @@ class LivePlayer(val brain: Brain) {
     private var messageFrom = 0L
     private var messageUntil = 0L
 
+    private var nextChatAt = 0L
+
+    /** False while he is off screen (another page): he saves his words for when you can see him. */
+    var canChat = true
+
     /** Called when a new scene starts (the wanderer uses it for "away"). */
     var onScene: ((Scene) -> Unit)? = null
 
     fun frame(now: Long): Int {
         if (steps.isEmpty() || now - startedAt >= steps.size * STEP_MS) play(brain.nextScene(), now)
+        chatter(now)
         val i = ((now - startedAt) / STEP_MS).toInt().coerceIn(0, steps.size - 1)
         return steps[i]
+    }
+
+    /** He talks on his own every so often, as set in the app. The first line comes soon after you look. */
+    private fun chatter(now: Long) {
+        if (nextChatAt == 0L) { nextChatAt = now + 9_000L; return }
+        if (now < nextChatAt) return
+        val delay = brain.nextChatDelayMs()
+        if (delay == null) { nextChatAt = now + 60_000L; return }
+        if (!canChat || message != null) { nextChatAt = now + 3_000L; return }
+        say(brain.chat(scene?.kind), now)
+        nextChatAt = now + delay
+    }
+
+    private fun say(text: String, now: Long) {
+        message = text
+        messageFrom = now + 300
+        messageUntil = messageFrom + 3_500 + text.length * 70L
     }
 
     private fun play(s: Scene, now: Long) {
@@ -35,11 +58,7 @@ class LivePlayer(val brain: Brain) {
         steps = s.steps()
         clips = s.stepClips()
         startedAt = now
-        s.message?.let {
-            message = it
-            messageFrom = now + 900
-            messageUntil = messageFrom + 6_500
-        }
+        s.message?.let { say(it, now + 600) }
         onScene?.invoke(s)
     }
 

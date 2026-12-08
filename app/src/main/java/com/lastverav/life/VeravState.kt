@@ -50,6 +50,11 @@ class VeravState private constructor(private val p: SharedPreferences) {
         get() = p.getInt("mood", 0)
         set(v) = p.edit().putInt("mood", v.coerceIn(0, 1)).apply()
 
+    /** Headphones on: music genuinely lifts his mood a bit. */
+    var headphones: Boolean
+        get() = p.getBoolean("headphones", false)
+        set(v) = p.edit().putBoolean("headphones", v).apply()
+
     /** 0 = never, 1 = rarely, 2 = sometimes, 3 = often, 4 = won't shut up */
     var talkativeness: Int
         get() = p.getInt("talk2", 2)

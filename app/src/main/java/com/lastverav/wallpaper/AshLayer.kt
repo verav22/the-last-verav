@@ -1,9 +1,13 @@
 package com.lastverav.wallpaper
 
+import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import com.lastverav.R
 import com.lastverav.life.VeravState
 import kotlin.math.min
 import kotlin.random.Random
@@ -13,7 +17,12 @@ import kotlin.random.Random
  * and a crushed butt when he finishes one. They stay a while, then fade away on their own
  * (or immediately via "clean up the ashes" in the app). Saved between restarts.
  */
-class AshLayer(private val state: VeravState) {
+class AshLayer(res: Resources, private val state: VeravState) {
+
+    private val buttArt: List<Bitmap> = listOf(R.drawable.verav_butt_0, R.drawable.verav_butt_1, R.drawable.verav_butt_2, R.drawable.verav_butt_3)
+        .map { BitmapFactory.decodeResource(res, it, BitmapFactory.Options().apply { inScaled = false }) }
+    private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private var seeded = false
 
     private class Bit(
         val worldX: Float, val y: Float,       // where it lands (world units / screen-height fraction)
@@ -28,6 +37,7 @@ class AshLayer(private val state: VeravState) {
 
     fun load() {
         bits.clear()
+        seeded = false
         val now = System.currentTimeMillis()
         for (entry in state.ash.split(';')) {
             val f = entry.split(',')
@@ -48,10 +58,25 @@ class AshLayer(private val state: VeravState) {
     /** He tapped the cigarette (or finished it) with the tip at this world position. */
     fun drop(tipWorldX: Float, tipY: Float, butt: Boolean, rnd: Random = Random) {
         val landY = (tipY + 0.12f + rnd.nextFloat() * 0.12f).coerceIn(0.3f, 0.88f)
-        val life = if (butt) rnd.nextLong(40, 70) * 60_000L else rnd.nextLong(20, 45) * 60_000L
+        val life = if (butt) rnd.nextLong(60, 120) * 60_000L else rnd.nextLong(25, 50) * 60_000L
         bits.add(Bit(tipWorldX + (rnd.nextFloat() - 0.5f) * 0.04f, landY, tipWorldX, tipY,
             System.currentTimeMillis(), life, butt, rnd.nextInt()))
         while (bits.size > 30) bits.removeAt(0)
+        save()
+    }
+
+    /** A few old butts are always lying around somewhere in his world. */
+    fun seedIfSparse(world: Float, rnd: Random = Random) {
+        if (seeded) return
+        seeded = true
+        val butts = bits.count { it.butt }
+        if (butts >= 4) return
+        val now = System.currentTimeMillis()
+        repeat(rnd.nextInt(3, 6) - butts.coerceAtMost(2)) {
+            val x = 0.1f + rnd.nextFloat() * (world - 0.2f)
+            val y = 0.55f + rnd.nextFloat() * 0.33f
+            bits.add(Bit(x, y, x, y, now - 5_000L, rnd.nextLong(60, 120) * 60_000L, true, rnd.nextInt()))
+        }
         save()
     }
 
@@ -100,20 +125,15 @@ class AshLayer(private val state: VeravState) {
     }
 
     private fun drawButt(c: Canvas, x: Float, y: Float, s: Float, a: Float, r: Random) {
+        val art = buttArt[(r.nextInt() and 0x7fffffff) % buttArt.size]
+        val bw = s * 0.24f
+        val bh = bw * art.height / art.width
         c.save()
-        c.rotate(-25f + r.nextFloat() * 50f, x, y)
-        val len = s * 0.12f
-        val th = s * 0.03f
-        paint.color = Color.argb((50 * a).toInt(), 0, 0, 0)
-        rect.set(x - len * 0.55f, y + th * 0.3f, x + len * 0.55f, y + th * 0.9f); c.drawOval(rect, paint) // shadow
-        paint.color = Color.argb((235 * a).toInt(), 196, 190, 178)                                          // crushed paper
-        rect.set(x - len / 2, y - th / 2, x + len / 2, y + th / 2); c.drawRoundRect(rect, th * 0.3f, th * 0.3f, paint)
-        paint.color = Color.argb((200 * a).toInt(), 120, 114, 106)                                          // crease
-        c.drawRect(x - len * 0.1f, y - th / 2, x - len * 0.06f, y + th / 2, paint)
-        paint.color = Color.argb((235 * a).toInt(), 38, 36, 34)                                             // burnt end
-        rect.set(x + len * 0.32f, y - th * 0.55f, x + len * 0.56f, y + th * 0.55f); c.drawOval(rect, paint)
-        paint.color = Color.argb((150 * a).toInt(), 110, 106, 100)
-        c.drawCircle(x + len * 0.52f, y, th * 0.25f, paint)
+        c.rotate(-35f + r.nextFloat() * 70f, x, y)
+        if (r.nextBoolean()) c.scale(-1f, 1f, x, y) // some lie the other way round
+        bmpPaint.alpha = (255 * a).toInt()
+        rect.set(x - bw / 2, y - bh / 2, x + bw / 2, y + bh / 2)
+        c.drawBitmap(art, null, rect, bmpPaint)
         c.restore()
     }
 

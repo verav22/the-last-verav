@@ -30,7 +30,7 @@ Verav is drawn procedurally, not by hand, but in a way that imitates a hand: a l
 fixed low harmonics, ~1,400 diagonal charcoal hatch strokes, ~950 fur strokes breaking the outline,
 a broken pencil underdrawing, a paper-grain pass over everything. Two big, slightly misaligned,
 dirty-white eyeballs with veins, bags and heavy drooping lids. A barely visible mouth.
-The only colour anywhere is the dull ember of the cigarette.
+The only colour anywhere is the dull ember of the cigarette, its orange cork filter, and the fire.
 
 Because the stroke layout comes from one fixed seed, he is the **same creature in every frame**;
 only the pose changes, plus a small "line boil" jitter per frame, which keeps even motionless
@@ -42,7 +42,10 @@ Extra clips for it: idle_ok, still_ok, look_at_user_ok, humming, content_sigh.
 
 Clips: idle, still, drift, offscreen, blink, look_around, look_at_user, eye_roll, stare_void,
 window, falling_asleep, sleep, wake_up, upside_down, smoking, exhaling, bored, annoyed,
-funny_cross_eyed, funny_startled, funny_skeptical, funny_dizzy, funny_squish.
+funny_cross_eyed, funny_startled, funny_skeptical, funny_dizzy, funny_squish, smoke_hold,
+smoke_ring, vibing (nodding along with headphones on), and more: 40 clips, 440 frames.
+
+Props: four crushed cigarette butts, a stone fireplace with 8 fire frames, headphones.
 
 Regenerate after changing the rig:
 ```
@@ -55,8 +58,19 @@ python3 tools/artgen/previews.py
 **Brain** (`life/Brain.kt`) composes *scenes* of 15–40 s from beats (`still ×18, blink, still ×9`).
 It is weighted heavily toward doing nothing, then random pointless events. Weights shift with the
 hour (dozing and smoking at night), his energy (drops while awake, recovers asleep) and his
-annoyance (rises when you poke him, half-life 8 minutes). Messages are rare: about 7 % of scenes
-with a 25-minute cooldown on "rarely", never while asleep, or switched off entirely.
+annoyance (rises when you poke him, half-life 8 minutes).
+
+**Thoughts** (`life/Thoughts.kt`): he talks on a timer set by "he talks": rarely ≈ every 4–7 min,
+sometimes ≈ every 1.5–2.5 min, often ≈ every 35–70 s, won't shut up ≈ every 15–30 s. Never while
+asleep. He picks from philosophical questions, bits of his own (original) song lyrics, odd facts,
+dry jokes, things he says to you, and lines about whatever is around him: the fire, the rain,
+the music in his headphones, the night, his cigarette, his dreams.
+
+**Headphones** (app → `···`): he puts them on (they slide down onto his head) and genuinely
+cheers up a bit: he nods along, hums, smokes a little less, says music things.
+
+**Fireplace** (wallpaper): a small stone fireplace on the middle home-screen page with a flickering
+fire and warm glow. He drifts over to warm himself sometimes.
 
 **Phone reactions** (companion app and wallpaper, accelerometer only while he's on screen):
 turn the phone upside down and he flips round to stay upright for you, then complains; turn it
@@ -69,8 +83,8 @@ how often he smokes (never / sometimes / often / like a chimney), mood, widget b
 and "clean up his ashes".
 
 **Ashes** (wallpaper): when he taps his cigarette after a drag, flakes fall and leave a small
-charcoal pile; when he finishes, he leaves a crushed butt. Piles fade away after 20–45 minutes,
-butts after 40–70. Remembered across restarts.
+charcoal pile; when he finishes, he leaves a crushed orange-filtered butt. A few old butts are
+always lying around. Piles fade away after 25–50 minutes, butts after 1–2 hours. Remembered across restarts.
 
 **The window** (wallpaper): every few minutes a charcoal window fades in somewhere in his world,
 with rain falling outside, drops sliding down the glass and the odd far-off flicker. He drifts

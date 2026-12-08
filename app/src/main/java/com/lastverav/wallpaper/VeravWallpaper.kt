@@ -14,6 +14,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.util.TypedValue
 import android.view.SurfaceHolder
 import com.lastverav.anim.STEP_MS
@@ -22,6 +25,7 @@ import com.lastverav.life.PhoneEvent
 import com.lastverav.life.Reaction
 import com.lastverav.life.VeravState
 import com.lastverav.player.FrameCache
+import com.lastverav.player.Headphones
 import com.lastverav.player.LivePlayer
 import com.lastverav.player.PhoneMotion
 import com.lastverav.player.Wanderer
@@ -43,7 +47,10 @@ class VeravWallpaper : WallpaperService() {
         private val player = LivePlayer(Brain(VeravState.of(this@VeravWallpaper)))
         private val wanderer = Wanderer()
         private val rainWindow = RainWindow(resources)
-        private val ash = AshLayer(VeravState.of(this@VeravWallpaper))
+        private val state = VeravState.of(this@VeravWallpaper)
+        private val ash = AshLayer(resources, state)
+        private val fireplace = Fireplace(resources)
+        private val headphones = Headphones(resources)
         private var lastClip = ""
         private val minTextPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, resources.displayMetrics)
         private val motion = PhoneMotion(this@VeravWallpaper) { e ->
@@ -60,10 +67,9 @@ class VeravWallpaper : WallpaperService() {
         private val paper = Paint()
         private val vignette = Paint()
         private val sprite = Paint(Paint.FILTER_BITMAP_FLAG)
-        private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        private val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(169, 164, 154)
             typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
-            textAlign = Paint.Align.CENTER
             setShadowLayer(8f, 0f, 2f, Color.BLACK)
         }
         private val dst = RectF()
@@ -104,6 +110,7 @@ class VeravWallpaper : WallpaperService() {
             }
             w = width; h = height
             rainWindow.folded = folded()
+            fireplace.folded = folded()
             paper.color = Color.rgb(18, 17, 16)
             vignette.shader = RadialGradient(w / 2f, h * 0.45f, hypot(w.toFloat(), h.toFloat()) * 0.62f,
                 intArrayOf(Color.TRANSPARENT, Color.argb(190, 0, 0, 0)), floatArrayOf(0.35f, 1f), Shader.TileMode.CLAMP)
@@ -155,6 +162,21 @@ class VeravWallpaper : WallpaperService() {
             return null
         }
 
+        private var speechText = ""
+        private var speechWidth = 0
+        private var speechSize = 0f
+        private var speech: StaticLayout? = null
+
+        private fun speechLayout(m: String, maxW: Int): StaticLayout {
+            val cached = speech
+            if (cached != null && m == speechText && maxW == speechWidth && text.textSize == speechSize) return cached
+            speechText = m; speechWidth = maxW; speechSize = text.textSize
+            return StaticLayout.Builder.obtain(m, 0, m.length, text, maxW)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setLineSpacing(0f, 1.1f)
+                .build().also { speech = it }
+        }
+
         /** Ash falls when he taps the cigarette after a drag; a butt is left when he finishes. */
         private fun leaveAsh(now: Long) {
             val clip = player.clipAt(now)
@@ -185,6 +207,13 @@ class VeravWallpaper : WallpaperService() {
                 wanderer.attractX = null
                 player.brain.windowSide = 0
             }
+            wanderer.fireX = fireplace.worldX(wanderer.world)
+            wanderer.fireY = fireplace.y
+            player.brain.nearFire = kotlin.math.abs(fireplace.worldX(wanderer.world) - wanderer.x) < 0.45f &&
+                wanderer.y > fireplace.y - 0.35f
+            player.canChat = wanderer.screenX in 0.05f..0.95f // only talks where you can see him
+            ash.seedIfSparse(wanderer.world)
+            headphones.update(state.headphones, dt)
             val frameId = player.frame(now)
             wanderer.update(dt, now)
             leaveAsh(now)
@@ -194,6 +223,7 @@ class VeravWallpaper : WallpaperService() {
             try {
                 canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paper)
                 rainWindow.draw(canvas, w, h, wanderer.viewLeft, now)
+                fireplace.draw(canvas, w, h, wanderer.world, wanderer.viewLeft, now)
                 canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), vignette)
                 ash.draw(canvas, w, h, wanderer.viewLeft, spriteSize())
                 val size = spriteSize()
@@ -203,10 +233,19 @@ class VeravWallpaper : WallpaperService() {
                 src.set(0, 0, bmp.width, bmp.height)
                 dst.set(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2)
                 canvas.drawBitmap(bmp, src, dst, sprite)
+                headphones.draw(canvas, frameId, dst.left, dst.top, size)
                 if (cx > -size * 0.3f && cx < w + size * 0.3f) player.message(now)?.let { (m, a) ->
-                    text.textSize = maxOf(size * 0.08f, minTextPx)
+                    text.textSize = maxOf(size * 0.075f, minTextPx)
                     text.alpha = (a * 255).toInt()
-                    canvas.drawText(m, cx.coerceIn(size * 0.6f, w - size * 0.6f), cy - size * 0.42f, text)
+                    val maxW = minOf(w * 0.86f, maxOf(size * 1.5f, w * 0.5f)).toInt()
+                    val layout = speechLayout(m, maxW)
+                    // above his head, wrapped, always fully on screen
+                    val left = (cx - maxW / 2f).coerceIn(w * 0.07f, w * 0.93f - maxW)
+                    val top = (cy - size * 0.36f - layout.height).coerceIn(h * 0.06f, h * 0.9f - layout.height)
+                    canvas.save()
+                    canvas.translate(left, top)
+                    layout.draw(canvas)
+                    canvas.restore()
                 }
             } finally {
                 holder.unlockCanvasAndPost(canvas)

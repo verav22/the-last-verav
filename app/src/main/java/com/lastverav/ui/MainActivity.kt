@@ -36,6 +36,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
@@ -51,6 +53,7 @@ import com.lastverav.life.PhoneEvent
 import com.lastverav.life.Reaction
 import com.lastverav.life.VeravState
 import com.lastverav.player.FrameCache
+import com.lastverav.player.Headphones
 import com.lastverav.player.LivePlayer
 import com.lastverav.player.PhoneMotion
 import com.lastverav.player.Wanderer
@@ -82,9 +85,10 @@ class MainActivity : ComponentActivity() {
         val wanderer = Wanderer()
         player.onScene = { s -> wanderer.lazy = s.kind in setOf("sleeping", "doze", "void", "nothing", "window") }
         val frames = FrameCache(resources)
+        val headphones = Headphones(resources)
         setContent {
             Box(Modifier.fillMaxSize().background(Paper)) {
-                Stage(player, wanderer, frames, running.value)
+                Stage(player, wanderer, frames, headphones, { state.headphones }, running.value)
                 Settings(state, Modifier.align(Alignment.BottomEnd))
             }
         }
@@ -111,6 +115,7 @@ class MainActivity : ComponentActivity() {
         var mood by remember { mutableStateOf(state.mood) }
         var smoke by remember { mutableStateOf(state.smokiness) }
         var ashGone by remember { mutableStateOf(false) }
+        var phones by remember { mutableStateOf(state.headphones) }
         Column(
             modifier.navigationBarsPadding().padding(20.dp).widthIn(max = 320.dp),
             horizontalAlignment = Alignment.End,
@@ -122,6 +127,9 @@ class MainActivity : ComponentActivity() {
                 }
                 Option("mood: " + if (mood == 0) "miserable" else "mildly okay (still not happy)") {
                     mood = 1 - mood; state.mood = mood; WidgetDirector.notifySettingsChanged(this@MainActivity)
+                }
+                Option(if (phones) "headphones: on (he's in a better mood)" else "headphones: off") {
+                    phones = !phones; state.headphones = phones; WidgetDirector.notifySettingsChanged(this@MainActivity)
                 }
                 Option("he talks: " + listOf("never", "rarely", "sometimes", "often", "won't shut up")[talk]) {
                     talk = (talk + 1) % 5; state.talkativeness = talk
@@ -159,14 +167,19 @@ class MainActivity : ComponentActivity() {
 
 /** Full-screen, continuously animated Verav. Ticks at 8 fps only while the activity is visible. */
 @Composable
-private fun Stage(player: LivePlayer, wanderer: Wanderer, frames: FrameCache, running: Boolean) {
+private fun Stage(
+    player: LivePlayer, wanderer: Wanderer, frames: FrameCache,
+    headphones: Headphones, wantHeadphones: () -> Boolean, running: Boolean,
+) {
     var now by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
     LaunchedEffect(running) {
         var last = SystemClock.uptimeMillis()
         while (running) {
             delay(STEP_MS)
             val t = SystemClock.uptimeMillis()
-            wanderer.update(((t - last).coerceIn(0, 250)) / 1000f, t)
+            val dt = ((t - last).coerceIn(0, 250)) / 1000f
+            wanderer.update(dt, t)
+            headphones.update(wantHeadphones(), dt)
             last = t
             now = t
         }
@@ -199,6 +212,7 @@ private fun Stage(player: LivePlayer, wanderer: Wanderer, frames: FrameCache, ru
             val bmp = frames[frame].asImageBitmap()
             drawImage(bmp, dstOffset = IntOffset((cx - size / 2).toInt(), (cy - size / 2).toInt()),
                 dstSize = IntSize(size.toInt(), size.toInt()))
+            drawIntoCanvas { headphones.draw(it.nativeCanvas, frame, cx - size / 2, cy - size / 2, size) }
         }
 
         player.message(now)?.let { (m, a) ->
