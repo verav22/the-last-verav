@@ -433,30 +433,43 @@ function drawSmokeRibbon(ctx, r, x, y, P, J) {
 function drawExhale(ctx, r, x, y, P) {
   const prog = P.exhale;
   if (prog <= 0) return;
-  const R = rng(SEED + 5);
-  const cx = x + r * 0.8 * prog + r * 0.25, cy = y - r * 0.4 * prog;
-  const rad = r * (0.15 + 0.75 * prog);
-  const alpha = 0.95 * (1 - prog) ** 1.1 * Math.min(1, prog * 8);
-  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
-  g.addColorStop(0, `rgba(176,172,164,${alpha * 0.38})`);
-  g.addColorStop(0.6, `rgba(176,172,164,${alpha * 0.16})`);
-  g.addColorStop(1, 'rgba(176,172,164,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, rad, 0, TAU); ctx.fill();
+  // A long, heavy exhale: a stream of billowing puffs pushed out of the mouth,
+  // drifting up and to the right, swelling and thinning out as they go.
+  const N = 9, LIFE = 0.62;
   ctx.lineCap = 'round';
-  for (let i = 0; i < 36; i++) {
-    const a = R() * TAU, d = Math.sqrt(R()) * rad * 0.85;
-    const cr = r * (0.05 + R() * 0.14) * (0.6 + prog);
-    const start = R() * TAU + prog * 2.5;
-    ctx.beginPath();
-    ctx.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, cr, start, start + Math.PI * (1 + R()));
-    ctx.strokeStyle = `rgba(200,196,188,${alpha * (0.45 + R() * 0.55)})`;
-    ctx.lineWidth = r * (0.01 + R() * 0.014);
-    ctx.stroke();
+  for (let k = N - 1; k >= 0; k--) {
+    const born = k * 0.045;
+    const a = (prog - born) / LIFE;
+    if (a <= 0 || a >= 1) continue;
+    const R = rng(SEED + 5 + k * 13);
+    const wob = Math.sin(a * 5 + k * 1.7) * r * 0.06;
+    const cx = x + r * (0.34 + 0.62 * Math.pow(a, 0.6)) + wob;
+    const cy = y + r * 0.04 - r * 1.3 * Math.pow(a, 1.5) + wob * 0.5;
+    const rad = r * (0.07 + 0.42 * Math.pow(a, 0.7)) * (0.85 + R() * 0.3);
+    const alpha = Math.min(1, a * 9) * Math.pow(1 - a, 1.3) * (0.75 + R() * 0.25);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    g.addColorStop(0, `rgba(182,178,170,${alpha * 0.5})`);
+    g.addColorStop(0.55, `rgba(176,172,164,${alpha * 0.24})`);
+    g.addColorStop(1, 'rgba(176,172,164,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, rad, 0, TAU); ctx.fill();
+    // charcoal curls inside each puff
+    for (let i = 0; i < 16; i++) {
+      const an = R() * TAU, d = Math.sqrt(R()) * rad * 0.8;
+      const cr = rad * (0.18 + R() * 0.35);
+      const st = R() * TAU + a * 3;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(an) * d, cy + Math.sin(an) * d, cr, st, st + Math.PI * (0.8 + R()));
+      ctx.strokeStyle = `rgba(206,202,194,${alpha * (0.35 + R() * 0.5)})`;
+      ctx.lineWidth = r * (0.009 + R() * 0.013);
+      ctx.stroke();
+    }
   }
-  if (prog < 0.6) {
-    const k = 1 - prog / 0.6;
-    for (let s = 0; s < 5; s++) {
-      stroke(ctx, `rgba(200,196,188,${0.7 * k})`, r * 0.016, x, y - s * r * 0.02, (x + cx) / 2, y - r * 0.06 - s * r * 0.03, cx - rad * 0.4, cy + s * r * 0.03);
+  // the jet leaving the mouth while he's still pushing it out
+  if (prog < 0.5) {
+    const k = Math.min(1, prog * 10) * (1 - prog / 0.5);
+    for (let s = 0; s < 6; s++) {
+      stroke(ctx, `rgba(204,200,192,${0.65 * k})`, r * 0.018, x, y - s * r * 0.012,
+        x + r * 0.2, y - r * 0.04 - s * r * 0.02, x + r * 0.42, y - r * 0.16 - s * r * 0.03);
     }
   }
 }
@@ -942,10 +955,10 @@ const CLIPS = {
       squash: 1 + 0.055 * drag, y: 0.03 * Math.sin(TAU * t), sway: TAU * t });
   } },
 
-  exhaling: { fps: 8, frames: 16, pose: (i, t) => pose({
-    cig: 1, ember: 0.75 - 0.25 * t, smoke: 0.8, smokeT: t, exhale: t,
+  exhaling: { fps: 8, frames: 24, pose: (i, t) => pose({
+    cig: 1, ember: 0.75 - 0.25 * t, smoke: 0.8, smokeT: t, exhale: t, mouthOpen: 0.45 * win(t, 0, 0.45, 0.05, 0.15),
     lidL: 0.6, lidR: 0.64, gLx: 0.25, gRx: 0.25, gLy: -0.5, gRy: -0.5,
-    squash: 1 - 0.08 * Math.sin(Math.PI * t), y: 0.02 * Math.sin(TAU * t), sway: TAU * t }) },
+    squash: 1 - 0.1 * Math.sin(Math.PI * Math.min(1, t * 1.6)), y: 0.02 * Math.sin(TAU * t), sway: TAU * t }) },
 
   smoke_ring: { fps: 8, frames: 16, pose: (i, t) => pose({
     cig: 1, ember: 0.55, smoke: 0.7, smokeT: t, ring: t, mouthOpen: 0.5 * win(t, 0, 0.2, 0.05, 0.1),

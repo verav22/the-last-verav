@@ -65,6 +65,11 @@ class VeravState private constructor(private val p: SharedPreferences) {
         get() = p.getInt("smokiness", 2)
         set(v) = p.edit().putInt("smokiness", v.coerceIn(0, 3)).apply()
 
+    /** When "clean up his ashes" was last pressed: the wallpaper clears and doesn't scatter old butts for a while. */
+    var ashClearedAt: Long
+        get() = p.getLong("ashClearedAt", 0L)
+        set(v) = p.edit().putLong("ashClearedAt", v).apply()
+
     /** Ash piles and butts left on the wallpaper, serialized by AshLayer. */
     var ash: String
         get() = p.getString("ash", "") ?: ""

@@ -32,6 +32,8 @@ class AshLayer(res: Resources, private val state: VeravState) {
     )
 
     private val bits = ArrayList<Bit>()
+    private var lastSaved: String? = null
+    private var clearedSeen = state.ashClearedAt
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 
@@ -39,7 +41,9 @@ class AshLayer(res: Resources, private val state: VeravState) {
         bits.clear()
         seeded = false
         val now = System.currentTimeMillis()
-        for (entry in state.ash.split(';')) {
+        val saved = state.ash
+        lastSaved = saved
+        for (entry in saved.split(';')) {
             val f = entry.split(',')
             if (f.size != 8) continue
             runCatching {
@@ -50,9 +54,25 @@ class AshLayer(res: Resources, private val state: VeravState) {
     }
 
     private fun save() {
-        state.ash = bits.joinToString(";") {
+        val s = bits.joinToString(";") {
             "${it.worldX},${it.y},${it.fromX},${it.fromY},${it.born},${it.life},${if (it.butt) 1 else 0},${it.seed}"
         }
+        lastSaved = s
+        state.ash = s
+    }
+
+    /**
+     * Called every frame: if the app cleaned up (or another wallpaper instance, e.g. the lock screen,
+     * changed the ashes), pick that up right away instead of drawing, and later re-saving, stale ones.
+     */
+    fun sync() {
+        val cleared = state.ashClearedAt
+        if (cleared != clearedSeen) {
+            clearedSeen = cleared
+            bits.clear(); lastSaved = state.ash; seeded = true
+            return
+        }
+        if (state.ash != lastSaved) { val s = seeded; load(); seeded = s }
     }
 
     /** He tapped the cigarette (or finished it) with the tip at this world position. */
@@ -69,6 +89,7 @@ class AshLayer(res: Resources, private val state: VeravState) {
     fun seedIfSparse(world: Float, rnd: Random = Random) {
         if (seeded) return
         seeded = true
+        if (System.currentTimeMillis() - state.ashClearedAt < 3 * 3600_000L) return // you just cleaned
         val butts = bits.count { it.butt }
         if (butts >= 4) return
         val now = System.currentTimeMillis()

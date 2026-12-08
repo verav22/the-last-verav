@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
                     smoke = (smoke + 1) % 4; state.smokiness = smoke; WidgetDirector.notifySettingsChanged(this@MainActivity)
                 }
                 Option(if (ashGone) "ashes cleaned. he'll make more." else "clean up his ashes") {
-                    state.ash = ""; ashGone = true
+                    state.ash = ""; state.ashClearedAt = System.currentTimeMillis(); ashGone = true
                 }
                 Option("put him on the home screen") { pinWidget() }
                 Option("let him roam the wallpaper") { setWallpaper() }

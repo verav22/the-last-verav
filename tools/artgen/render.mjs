@@ -67,13 +67,11 @@ for (const c of clips) {
   kt.push(`        Clip("${c.name}", fps = ${c.fps}, frames = intArrayOf(\n            ${ids.join(',\n            ')},\n        ), xform = floatArrayOf(${xf})),`);
   console.log(`${c.name.padEnd(18)} ${c.frames} frames`);
 }
-// props: butts, fireplace + fire, headphones
+// props: butts, headphones
 const props = await page.evaluate((size) => {
   const out = {};
   const c = () => document.createElement('canvas');
   for (let v = 0; v < 4; v++) { const k = c(); window.SOOT.renderButt(k, v); out[`verav_butt_${v}`] = k.toDataURL('image/webp', 0.9); }
-  { const k = c(); window.SOOT.renderFireplace(k); out.verav_fireplace = k.toDataURL('image/webp', 0.9); }
-  for (let i = 0; i < 8; i++) { const k = c(); window.SOOT.renderFire(k, i); out[`verav_fire_${i}`] = k.toDataURL('image/webp', 0.88); }
   { const k = c(); k.width = k.height = size; window.SOOT.renderHeadphones(k); out.verav_headphones = k.toDataURL('image/webp', 0.9); }
   return out;
 }, SIZE);
@@ -81,8 +79,6 @@ for (const [n, d] of Object.entries(props)) fs.writeFileSync(path.join(resDir, n
 const propPreview = await page.evaluate(() => {
   const W = 1200, H = 520, k = document.createElement('canvas'); k.width = W; k.height = H;
   const g = k.getContext('2d'); g.fillStyle = '#141312'; g.fillRect(0, 0, W, H);
-  const f = document.createElement('canvas'); window.SOOT.renderFireplace(f); g.drawImage(f, 10, 0, 500, 500);
-  const fire = document.createElement('canvas'); window.SOOT.renderFire(fire, 3); g.drawImage(fire, 10, 0, 500, 500);
   for (let v = 0; v < 4; v++) { const b = document.createElement('canvas'); window.SOOT.renderButt(b, v); g.drawImage(b, 540 + (v % 2) * 270, 20 + Math.floor(v / 2) * 140); }
   const fr = document.createElement('canvas'); fr.width = fr.height = 384;
   window.SOOT.renderFrame(fr, window.SOOT.CLIPS.vibing.pose(3, 3 / 16), 3); g.drawImage(fr, 560, 300, 220, 220);

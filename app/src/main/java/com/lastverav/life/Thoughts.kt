@@ -5,7 +5,6 @@ import kotlin.random.Random
 /** Where he is and what is going on, so what he says fits the moment. */
 data class ChatContext(
     val headphones: Boolean = false,
-    val nearFire: Boolean = false,
     val nearWindow: Boolean = false,
     val okayMood: Boolean = false,
     val night: Boolean = false,
@@ -125,15 +124,6 @@ object Thoughts {
         "everything's a bit softer with music on.",
     )
 
-    private val fire = listOf(
-        "fire is just the sun remembering the tree.",
-        "warm. finally. don't move.",
-        "if i get any cozier i might become happy. careful.",
-        "the fire talks more than i do. it's nicer about it.",
-        "i could stay here until the wood runs out. and then a bit more.",
-        "crackle. that's the whole conversation. i love it.",
-    )
-
     private val rain = listOf(
         "rain is just the sky taking a long breath out.",
         "every drop is going somewhere. i'm going nowhere. it's fine.",
@@ -212,7 +202,6 @@ object Thoughts {
             add(toYou to 1f)
             add(lyrics to if (c.headphones) 3f else 1f)
             if (c.headphones) add(music to 5f)
-            if (c.nearFire) add(fire to 5f)
             if (c.nearWindow) add(rain to 5f)
             if (c.night) add(night to 1.5f)
             if (c.smoking) add(smoke to 3f)

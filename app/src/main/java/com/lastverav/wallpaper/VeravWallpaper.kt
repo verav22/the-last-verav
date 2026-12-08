@@ -49,7 +49,6 @@ class VeravWallpaper : WallpaperService() {
         private val rainWindow = RainWindow(resources)
         private val state = VeravState.of(this@VeravWallpaper)
         private val ash = AshLayer(resources, state)
-        private val fireplace = Fireplace(resources)
         private val headphones = Headphones(resources)
         private var lastClip = ""
         private val minTextPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, resources.displayMetrics)
@@ -110,7 +109,6 @@ class VeravWallpaper : WallpaperService() {
             }
             w = width; h = height
             rainWindow.folded = folded()
-            fireplace.folded = folded()
             paper.color = Color.rgb(18, 17, 16)
             vignette.shader = RadialGradient(w / 2f, h * 0.45f, hypot(w.toFloat(), h.toFloat()) * 0.62f,
                 intArrayOf(Color.TRANSPARENT, Color.argb(190, 0, 0, 0)), floatArrayOf(0.35f, 1f), Shader.TileMode.CLAMP)
@@ -207,11 +205,8 @@ class VeravWallpaper : WallpaperService() {
                 wanderer.attractX = null
                 player.brain.windowSide = 0
             }
-            wanderer.fireX = fireplace.worldX(wanderer.world)
-            wanderer.fireY = fireplace.y
-            player.brain.nearFire = kotlin.math.abs(fireplace.worldX(wanderer.world) - wanderer.x) < 0.45f &&
-                wanderer.y > fireplace.y - 0.35f
             player.canChat = wanderer.screenX in 0.05f..0.95f // only talks where you can see him
+            ash.sync()
             ash.seedIfSparse(wanderer.world)
             headphones.update(state.headphones, dt)
             val frameId = player.frame(now)
@@ -223,8 +218,7 @@ class VeravWallpaper : WallpaperService() {
             try {
                 canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paper)
                 rainWindow.draw(canvas, w, h, wanderer.viewLeft, now)
-                fireplace.draw(canvas, w, h, wanderer.world, wanderer.viewLeft, now)
-                canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), vignette)
+                    canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), vignette)
                 ash.draw(canvas, w, h, wanderer.viewLeft, spriteSize())
                 val size = spriteSize()
                 val cx = wanderer.screenX * w
