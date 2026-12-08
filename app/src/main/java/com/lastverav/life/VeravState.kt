@@ -36,6 +36,11 @@ class VeravState private constructor(private val p: SharedPreferences) {
         get() = p.getBoolean("clearBackground", false)
         set(v) = p.edit().putBoolean("clearBackground", v).apply()
 
+    /** 0 = miserable (default), 1 = mildly okay. Never happy. */
+    var mood: Int
+        get() = p.getInt("mood", 0)
+        set(v) = p.edit().putInt("mood", v.coerceIn(0, 1)).apply()
+
     /** 0 = never, 1 = rare, 2 = sometimes */
     var talkativeness: Int
         get() = p.getInt("talkativeness", 1)

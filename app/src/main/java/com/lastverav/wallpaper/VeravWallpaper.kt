@@ -24,6 +24,7 @@ import com.lastverav.player.LivePlayer
 import com.lastverav.player.Wanderer
 import kotlin.math.hypot
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * The "genuinely alive" mode: a live wallpaper where he roams the whole home screen continuously.
@@ -44,7 +45,6 @@ class VeravWallpaper : WallpaperService() {
         private var w = 0
         private var h = 0
         private var lastAt = 0L
-        private var parallax = 0f
 
         private val paper = Paint()
         private val vignette = Paint()
@@ -94,15 +94,24 @@ class VeravWallpaper : WallpaperService() {
             super.onDestroy()
         }
 
+        /**
+         * The launcher tells us which home-screen page is showing. His world is as wide as all the
+         * pages together, so swiping moves you past him. If the launcher keeps the wallpaper still
+         * (xStep = 0), the world is one screen and he is simply there on every page.
+         */
         override fun onOffsetsChanged(xOffset: Float, yOffset: Float, xStep: Float, yStep: Float, xPx: Int, yPx: Int) {
-            parallax = xOffset - 0.5f
+            val pages = if (xStep > 0f && xStep < 1f) (1f / xStep).roundToInt() + 1 else 1
+            wanderer.world = pages.toFloat()
+            wanderer.viewLeft = xOffset.coerceIn(0f, 1f) * (pages - 1)
+            if (!visible) return
+            drawFrame() // follow the swipe right away rather than at the next 8 fps tick
         }
 
-        private fun spriteSize() = min(w, h) * 0.55f
+        private fun spriteSize() = min(w, h) * 0.36f
 
         override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
             if (action == WallpaperManager.COMMAND_TAP) {
-                val cx = wanderer.x * w - parallax * w * 0.12f
+                val cx = wanderer.screenX * w
                 val cy = wanderer.y * h
                 if (hypot(x - cx, y - cy) < spriteSize() * 0.38f) {
                     val now = SystemClock.uptimeMillis()
@@ -127,13 +136,13 @@ class VeravWallpaper : WallpaperService() {
                 canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paper)
                 canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), vignette)
                 val size = spriteSize()
-                val cx = wanderer.x * w - parallax * w * 0.12f
+                val cx = wanderer.screenX * w
                 val cy = wanderer.y * h
                 val bmp = frames[frameId]
                 src.set(0, 0, bmp.width, bmp.height)
                 dst.set(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2)
                 canvas.drawBitmap(bmp, src, dst, sprite)
-                player.message(now)?.let { (m, a) ->
+                if (cx > -size * 0.3f && cx < w + size * 0.3f) player.message(now)?.let { (m, a) ->
                     text.textSize = size * 0.06f
                     text.alpha = (a * 255).toInt()
                     canvas.drawText(m, cx.coerceIn(size * 0.6f, w - size * 0.6f), cy - size * 0.42f, text)

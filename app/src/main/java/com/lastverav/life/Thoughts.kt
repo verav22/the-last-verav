@@ -30,6 +30,8 @@ object Thoughts {
         "weird" to listOf("i don't know why i did that.", "don't look at me."),
         "away" to listOf("i went somewhere. it was the same.", "back. sadly."),
         "waking" to listOf("who woke me up. it was me.", "five more centuries.", "oh no. consciousness."),
+        "humming" to listOf("hm hm hmm.", "that wasn't a song. don't ask."),
+        "content" to listOf("okay. that was okay.", "a good sigh. rare."),
         "doze" to listOf("i'll just close my eyes for a year.", "zz."),
     )
 
@@ -38,10 +40,27 @@ object Thoughts {
         "stop.", "i felt that.", "leave me in peace. or pieces.", "hm.",
     )
 
-    fun forScene(kind: String, rnd: Random = Random): String {
+    /** "Mildly okay" mood. Still not happy. */
+    private val okay = listOf(
+        "today is fine. suspiciously.",
+        "i almost smiled. don't tell anyone.",
+        "this is... acceptable.",
+        "i feel slightly less terrible.",
+        "the sun exists. good for it.",
+        "i'm okay. ish.",
+        "not bad. not good. fine.",
+        "i hummed. it happened. moving on.",
+        "nice. i guess.",
+        "existence is a lot. but less today.",
+    )
+    private val okayPoked = listOf("oh. it's you. hi.", "hm. hello.", "that was almost nice.", "yes, i see you.", "i'm floating. thanks for asking.")
+
+    fun forScene(kind: String, rnd: Random = Random, okayMood: Boolean = false): String {
+        if (okayMood && rnd.nextFloat() < 0.55f) return okay.random(rnd)
         val specific = byScene[kind]
         return if (specific != null && rnd.nextFloat() < 0.6f) specific.random(rnd) else general.random(rnd)
     }
 
-    fun forPoke(rnd: Random = Random): String = if (rnd.nextFloat() < 0.7f) poked.random(rnd) else general.random(rnd)
+    fun forPoke(rnd: Random = Random, okayMood: Boolean = false): String =
+        if (okayMood && rnd.nextFloat() < 0.6f) okayPoked.random(rnd) else if (rnd.nextFloat() < 0.7f) poked.random(rnd) else general.random(rnd)
 }

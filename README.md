@@ -36,6 +36,10 @@ Because the stroke layout comes from one fixed seed, he is the **same creature i
 only the pose changes, plus a small "line boil" jitter per frame, which keeps even motionless
 frames alive the way hand-drawn animation does.
 
+Moods (companion app → `···` → mood): **miserable** (default) and **mildly okay (still not happy)**:
+lifted lids, a barely-there smirk, more bounce, humming, a content sigh, fewer existential voids.
+Extra clips for it: idle_ok, still_ok, look_at_user_ok, humming, content_sigh.
+
 Clips: idle, still, drift, offscreen, blink, look_around, look_at_user, eye_roll, stare_void,
 window, falling_asleep, sleep, wake_up, upside_down, smoking, exhaling, bored, annoyed,
 funny_cross_eyed, funny_startled, funny_skeptical, funny_dizzy, funny_squish.
@@ -82,7 +86,9 @@ Limitations, honestly:
   "Drifting off-screen" there means out of his box and back.
 
 For him to genuinely roam the whole home screen, use **the live wallpaper** (`VeravWallpaper`):
-continuous 8 fps drawing, wandering across the screen, slight parallax when you swipe pages,
+continuous 8 fps drawing. His world is as wide as all your home-screen pages: he drifts slowly
+between pages (you may have to swipe to find him) and keeps coming back to the page you're on.
+If the launcher keeps the wallpaper still while swiping, he roams the one screen and is on every page.
 leaving and coming back, tap him to poke. It draws only while visible. Widget and wallpaper can
 be used together. Fold/unfold just changes the surface size, and both modes adapt.
 

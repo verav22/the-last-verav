@@ -42,7 +42,7 @@ function pose(over = {}) {
     pupilL: 1, pupilR: 1, eyeL: 1, eyeR: 1,
     cig: 0, cigLift: 0, ember: 0, smoke: 0, smokeT: 0, exhale: 0,
     zzz: 0, zT: 0, sway: 0,
-    mouth: 0, mouthOpen: 0, hide: 0, window: 0,
+    mouth: 0, mouthOpen: 0, hide: 0, window: 0, notes: 0, nT: 0,
   }, over);
 }
 
@@ -437,6 +437,19 @@ function drawZ(ctx, r, x, y, s, a, J) {
   }
 }
 
+// a small scribbled music note: he hums, badly
+function drawNote(ctx, r, x, y, s, a, J, kind) {
+  ctx.lineCap = 'round';
+  const j = () => (J() - 0.5) * s * 0.15;
+  ctx.fillStyle = `rgba(190,185,175,${a * 0.9})`;
+  ctx.strokeStyle = `rgba(190,185,175,${a * 0.9})`;
+  ctx.lineWidth = r * 0.012;
+  ctx.beginPath(); ctx.ellipse(x + j(), y + j(), s * 0.55, s * 0.4, -0.4, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x + s * 0.5, y); ctx.lineTo(x + s * 0.5 + j(), y - s * 2.1);
+  if (kind) ctx.quadraticCurveTo(x + s * 1.3, y - s * 1.7, x + s * 1.1 + j(), y - s * 1.1);
+  ctx.stroke();
+}
+
 // ---------- full frame ----------
 function renderFrame(canvas, P, boil) {
   const ctx = canvas.getContext('2d');
@@ -489,6 +502,15 @@ function renderFrame(canvas, P, boil) {
       const [bx, by] = toWorld(0.5 * r, -0.55 * r, ox, oy, r, P);
       const a = P.zzz * (1 - ph) * Math.min(1, ph * 6);
       drawZ(ctx, r, bx + ph * r * 0.45 + Math.sin(ph * 6) * r * 0.06, by - ph * r * 0.6, r * (0.06 + 0.07 * ph), a, J);
+    }
+  }
+
+  if (P.notes > 0) {
+    for (let i = 0; i < 2; i++) {
+      const ph = (P.nT + i / 2) % 1;
+      const [bx, by] = toWorld(-0.6 * r, -0.6 * r, ox, oy, r, P);
+      const a = P.notes * (1 - ph) * Math.min(1, ph * 6);
+      drawNote(ctx, r, bx - ph * r * 0.35 + Math.sin(ph * 7 + i) * r * 0.07, by - ph * r * 0.6, r * (0.1 + 0.04 * ph), a, J, i);
     }
   }
 
@@ -635,6 +657,27 @@ const CLIPS = {
     return pose({ squash: s, eyeL: 0.9 + 0.12 * (s - 0.83), eyeR: 0.92 + 0.12 * (s - 0.83), lidL: 0.25 + 0.3 * (1 - s), lidR: 0.25 + 0.3 * (1 - s),
       y: -0.06 * Math.sin(TAU * t), sway: TAU * t });
   } },
+  // --- "mildly okay" mood: lifted lids, a barely-there smirk. still not happy. ---
+  idle_ok: { fps: 8, frames: 12, pose: (i, t) => pose({
+    y: 0.06 * Math.sin(TAU * t), squash: 1 + 0.03 * Math.sin(TAU * t + 1.2), tilt: 5 * Math.sin(TAU * t + 0.4),
+    lidL: 0.3, lidR: 0.33, mouth: 0.55, gLx: 0.2 * Math.sin(TAU * t), gRx: 0.2 * Math.sin(TAU * t), gLy: -0.02, gRy: -0.02, sway: TAU * t }) },
+
+  still_ok: { fps: 6, frames: 6, pose: (i, t) => pose({ lidL: 0.34, lidR: 0.37, mouth: 0.45, gLy: 0.05, gRy: 0.05, sway: 0.3 }) },
+
+  look_at_user_ok: { fps: 6, frames: 8, pose: (i, t) => pose({
+    gLx: 0.07 + 0.02 * Math.sin(i * 2.3), gLy: 0, gRx: -0.07 + 0.02 * Math.cos(i * 1.7), gRy: 0,
+    pupilL: 1.15, pupilR: 1.15, lidL: 0.27, lidR: 0.3, mouth: 0.65, tilt: 6, y: 0.02 * Math.sin(TAU * t), sway: TAU * t }) },
+
+  humming: { fps: 8, frames: 16, pose: (i, t) => pose({
+    lidL: 0.96, lidR: 0.97, mouth: 0.7, tilt: 10 * Math.sin(TAU * t), x: 0.04 * Math.sin(TAU * t),
+    y: 0.04 * Math.sin(TAU * t * 2), squash: 1 + 0.025 * Math.sin(TAU * t * 2), notes: 1, nT: t, sway: TAU * t }) },
+
+  content_sigh: { fps: 8, frames: 12, pose: (i, t) => {
+    const d = win(t, 0.2, 0.6, 0.2, 0.3);
+    return pose({ squash: 1 + 0.06 * win(t, 0, 0.2, 0.15, 0.15) - 0.08 * d, lidL: 0.3 + 0.67 * d, lidR: 0.33 + 0.65 * d,
+      mouth: 0.4 + 0.4 * d, y: 0.04 * d, gLy: -0.1, gRy: -0.1, sway: TAU * t });
+  } },
+
 };
 
 window.SOOT = { CLIPS, renderFrame, pose };

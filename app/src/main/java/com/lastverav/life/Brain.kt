@@ -15,7 +15,11 @@ enum class Reaction { LOOK, ANNOYED, IGNORE, SPEAK, FLOAT_AWAY, WAKE }
 class Brain(private val state: VeravState, private val rnd: Random = Random.Default) {
 
     private fun r(a: Int, b: Int) = rnd.nextInt(a, b + 1)
-    private fun b(clip: String, loops: Int = 1) = Beat(clip, loops)
+    private val okay get() = state.mood == 1
+
+    /** In the "mildly okay" mood the resting faces are swapped for slightly less miserable ones. */
+    private val okayFaces = mapOf("idle" to "idle_ok", "still" to "still_ok", "look_at_user" to "look_at_user_ok")
+    private fun b(clip: String, loops: Int = 1) = Beat(if (okay) okayFaces[clip] ?: clip else clip, loops)
 
     private val funny = listOf("funny_cross_eyed", "funny_startled", "funny_skeptical", "funny_dizzy", "funny_squish")
 
@@ -35,6 +39,8 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
         "bored" -> listOf(b("bored", r(8, 14)), b("blink"), b("bored", 4))
         "away" -> listOf(b("idle", 2), b("offscreen"), b("still", 6), b("blink"))
         "doze" -> listOf(b("idle", 2), b("blink"), b("falling_asleep"), b("sleep", r(8, 12)))
+        "humming" -> listOf(b("idle", 2), b("humming", r(2, 4)), b("idle", 3), b("blink"))
+        "content" -> listOf(b("still", 6), b("content_sigh"), b("idle", 6), b("blink"))
         "sleeping" -> listOf(b("sleep", r(12, 20)))
         "waking" -> listOf(b("sleep", 3), b("wake_up"), b("look_around"), b("idle", 4))
         else -> listOf(b("idle", 6))
@@ -50,7 +56,7 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
                 "waking" to 0.6f + e * 3f + (if (night) 0f else 1.5f),
             )
         }
-        return mapOf(
+        val base = mapOf(
             "nothing" to 5f,
             "floating" to 3f,
             "drifting" to 2f,
@@ -66,6 +72,11 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
             "away" to 0.7f,
             "doze" to 0.3f + (1f - e) * 3f + (if (night) 4f else 0f),
         )
+        if (!okay) return base
+        // Mildly okay: less void, less boredom, some humming. Still not happy.
+        val tweak = mapOf("void" to 0.3f, "bored" to 0.4f, "eye_roll" to 0.6f, "doze" to 0.6f, "smoke" to 0.7f,
+            "floating" to 1.4f, "watching_you" to 1.5f, "looking" to 1.3f, "weird" to 1.3f)
+        return base.mapValues { (k, v) -> v * (tweak[k] ?: 1f) } + mapOf("humming" to 2f, "content" to 2f)
     }
 
     private fun pick(w: Map<String, Float>, avoid: String): String {
@@ -84,7 +95,7 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
         }
         if (now - state.lastMessageAt < cooldown || rnd.nextFloat() > chance) return null
         state.lastMessageAt = now
-        return Thoughts.forScene(kind, rnd)
+        return Thoughts.forScene(kind, rnd, okay)
     }
 
     fun nextScene(now: Long = System.currentTimeMillis()): Scene {
@@ -115,10 +126,10 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
         }
 
         val w = mapOf(
-            Reaction.LOOK to 3f - a * 2f,
-            Reaction.ANNOYED to 1f + a * 4f,
+            Reaction.LOOK to 3f - a * 2f + (if (okay) 1f else 0f),
+            Reaction.ANNOYED to (1f + a * 4f) * (if (okay) 0.5f else 1f),
             Reaction.IGNORE to 2f + a * 2f,
-            Reaction.SPEAK to if (state.talkativeness > 0) 1.5f else 0f,
+            Reaction.SPEAK to if (state.talkativeness > 0) 1.5f + (if (okay) 0.5f else 0f) else 0f,
             Reaction.FLOAT_AWAY to 0.8f + a * 2.5f,
         ).mapValues { it.value.coerceAtLeast(0.1f) }
             .filterKeys { it != Reaction.SPEAK || state.talkativeness > 0 }
@@ -129,10 +140,10 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
         val scene = when (reaction) {
             Reaction.LOOK -> Scene("watching_you", listOf(b("look_at_user", 4), b("blink"), b("look_at_user", 3), b("still", 10)))
             Reaction.ANNOYED -> Scene("annoyed", listOf(b("annoyed", 3), b("eye_roll"), b("bored", 6)),
-                if (state.talkativeness > 0 && rnd.nextFloat() < 0.3f) Thoughts.forPoke(rnd) else null)
+                if (state.talkativeness > 0 && rnd.nextFloat() < 0.3f) Thoughts.forPoke(rnd, okay) else null)
             Reaction.SPEAK -> {
                 state.lastMessageAt = now
-                Scene("watching_you", listOf(b("look_at_user", 3), b("blink"), b("still", 12)), Thoughts.forPoke(rnd))
+                Scene("watching_you", listOf(b("look_at_user", 3), b("blink"), b("still", 12)), Thoughts.forPoke(rnd, okay))
             }
             Reaction.FLOAT_AWAY -> Scene("away", listOf(b("drift", 1), b("offscreen"), b("still", 8), b("blink")))
             else -> null

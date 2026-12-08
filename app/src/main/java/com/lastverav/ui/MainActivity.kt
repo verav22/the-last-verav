@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
         var open by remember { mutableStateOf(false) }
         var clear by remember { mutableStateOf(state.clearBackground) }
         var talk by remember { mutableStateOf(state.talkativeness) }
+        var mood by remember { mutableStateOf(state.mood) }
         Column(
             modifier.navigationBarsPadding().padding(20.dp).widthIn(max = 320.dp),
             horizontalAlignment = Alignment.End,
@@ -98,6 +99,9 @@ class MainActivity : ComponentActivity() {
             if (open) {
                 Option("widget background: " + if (clear) "transparent" else "almost black") {
                     clear = !clear; state.clearBackground = clear; WidgetDirector.notifySettingsChanged(this@MainActivity)
+                }
+                Option("mood: " + if (mood == 0) "miserable" else "mildly okay (still not happy)") {
+                    mood = 1 - mood; state.mood = mood; WidgetDirector.notifySettingsChanged(this@MainActivity)
                 }
                 Option("he talks: " + listOf("never", "rarely", "sometimes")[talk]) {
                     talk = (talk + 1) % 3; state.talkativeness = talk
