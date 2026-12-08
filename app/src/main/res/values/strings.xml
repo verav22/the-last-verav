@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">The Last Verav</string>
+    <string name="widget_label">Verav</string>
+    <string name="widget_description">He floats there. Doing nothing, mostly.</string>
+    <string name="wallpaper_label">Verav, roaming</string>
+    <string name="wallpaper_description">He drifts around your home screen.</string>
+</resources>

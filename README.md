@@ -1,0 +1,106 @@
+# The Last Verav
+
+A small, exhausted charcoal creature that lives on the home screen of a Samsung Galaxy Z Fold 8.
+Native Android, Kotlin, Jetpack Compose. Offline, no accounts, no ads, no INTERNET permission.
+
+![all clips](art-preview/all_clips.png)
+
+## What's in here
+
+```
+tools/artgen/          the character itself
+  soot-rig.js          procedural charcoal rig: one fixed seed = one creature; every clip is a pose function
+  render.mjs           renders every clip in headless Chromium -> WebP frames + ClipLibrary.kt
+  previews.py          GIF previews and contact sheet
+art-preview/           gif/<clip>.gif, verav_reel.gif, all_clips.png, per-clip strips
+app/src/main/
+  res/drawable-nodpi/  verav_<clip>_<nn>.webp: 258 frames, 23 clips, 384 px, ~6.9 MB
+  java/com/lastverav/
+    anim/              Clip, Scene (beats -> 125 ms frame steps), ClipLibrary (generated)
+    life/              Brain (what he does next), VeravState (persisted mood + settings), Thoughts
+    widget/            VeravWidget (AppWidgetProvider), WidgetDirector, WidgetClock
+    player/            LivePlayer, Wanderer, FrameCache: continuous playback
+    wallpaper/         VeravWallpaper: live wallpaper, he roams the whole home screen
+    ui/                MainActivity: Compose companion screen + minimal settings
+```
+
+## The character
+
+Verav is drawn procedurally, not by hand, but in a way that imitates a hand: a lumpy silhouette from
+fixed low harmonics, ~1,400 diagonal charcoal hatch strokes, ~950 fur strokes breaking the outline,
+a broken pencil underdrawing, a paper-grain pass over everything. Two big, slightly misaligned,
+dirty-white eyeballs with veins, bags and heavy drooping lids. A barely visible mouth.
+The only colour anywhere is the dull ember of the cigarette.
+
+Because the stroke layout comes from one fixed seed, he is the **same creature in every frame**;
+only the pose changes, plus a small "line boil" jitter per frame, which keeps even motionless
+frames alive the way hand-drawn animation does.
+
+Clips: idle, still, drift, offscreen, blink, look_around, look_at_user, eye_roll, stare_void,
+window, falling_asleep, sleep, wake_up, upside_down, smoking, exhaling, bored, annoyed,
+funny_cross_eyed, funny_startled, funny_skeptical, funny_dizzy, funny_squish.
+
+Regenerate after changing the rig:
+```
+node tools/artgen/render.mjs 384      # needs Playwright + Chromium
+python3 tools/artgen/previews.py
+```
+
+## How he moves
+
+**Brain** (`life/Brain.kt`) composes *scenes* of 15–40 s from beats (`still ×18, blink, still ×9`).
+It is weighted heavily toward doing nothing, then random pointless events. Weights shift with the
+hour (dozing and smoking at night), his energy (drops while awake, recovers asleep) and his
+annoyance (rises when you poke him, half-life 8 minutes). Messages are rare: about 7 % of scenes
+with a 25-minute cooldown on "rarely", never while asleep, or switched off entirely.
+
+**Tapping** gives an unpredictable reaction: he looks at you, gets annoyed and rolls his eyes,
+ignores you completely, says something, or floats away. Asleep, he sometimes wakes up, sometimes
+sleeps through it. The more you poke, the more annoyed and the more likely to leave.
+
+## The widget, and Android's limits
+
+Android does not let widgets run code continuously, and Glance cannot animate. The approach here
+is the most animated thing a widget can legally do:
+
+* The widget is a **`ViewFlipper`** whose children are the frames of the current scene
+  (up to 320 steps = 40 s, at 125 ms). **The launcher animates it by itself**, at 8 fps, with no
+  app process running, and only while the widget is on screen. Repeated frames reuse the same
+  resource id, so long holds cost nothing.
+* Every 3–9 minutes (9–20 asleep) an **inexact, non-waking alarm** asks the Brain for a new scene.
+  It never wakes the phone; if the screen is off it skips the work.
+* A tap sends a broadcast; the reaction scene replaces the current one immediately.
+  Messages are hidden 7 s later with a *partial* update, so the animation does not restart.
+* Background: "almost black" (translucent, system-rounded corners) or fully transparent.
+  The frames are square with a transparent background; `fitCenter` keeps him large at every size,
+  from 1×1 on the cover screen to most of the inner display.
+
+Limitations, honestly:
+* Within one scene the widget loops. Between scene changes (a few minutes), a long scene repeats.
+* The launcher decides when to flip. One UI pauses widgets that are off screen, which is what you want.
+* Moving between home-screen pages does not move him: in the widget he stays in his box.
+  "Drifting off-screen" there means out of his box and back.
+
+For him to genuinely roam the whole home screen, use **the live wallpaper** (`VeravWallpaper`):
+continuous 8 fps drawing, wandering across the screen, slight parallax when you swipe pages,
+leaving and coming back, tap him to poke. It draws only while visible. Widget and wallpaper can
+be used together. Fold/unfold just changes the surface size, and both modes adapt.
+
+The **companion app** is a full-screen, continuously animated Verav, plus a hidden `···` menu:
+widget background, how often he talks, pin the widget, set the live wallpaper.
+
+## Build
+
+Requirements: JDK 17+, Android SDK with platform 36 (`ANDROID_HOME` or `local.properties`).
+
+```
+./gradlew assembleRelease        # app/build/outputs/apk/release/app-release.apk
+./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
+```
+
+The release build is signed with the debug key so it installs directly; use your own keystore
+before distributing it anywhere.
+
+Install on the Fold: enable *Install unknown apps* for your file manager, open the APK.
+Or with USB debugging: `adb install app-release.apk`.
+Then long-press the home screen → Widgets → The Last Verav. Or open the app → `···`.

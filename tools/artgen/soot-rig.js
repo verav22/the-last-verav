@@ -1,0 +1,640 @@
+// SOOT — character rig + charcoal renderer.
+// Runs in a browser Canvas2D (headless Chromium via render.mjs).
+// One fixed SHAPE seed = one creature. Every frame redraws the same fur, the same
+// hatching and the same eyes from that seed; only the pose and a small "boil"
+// jitter (the wobble of hand-drawn lines between frames) change.
+
+const TAU = Math.PI * 2;
+const SEED = 1907;
+
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const lerp = (a, b, k) => a + (b - a) * k;
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+const smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
+const win = (t, a, b, rise, fall) => smooth((t - a) / rise) * (1 - smooth((t - b) / fall));
+
+// Irregular silhouette: a fixed sum of low harmonics. Same lumps in every frame.
+const HARM = (() => {
+  const r = rng(SEED);
+  const hs = [];
+  for (let k = 2; k <= 7; k++) hs.push([k, (0.055 / (1 + (k - 2) * 0.55)) * (0.6 + r() * 0.8), r() * TAU]);
+  return hs;
+})();
+function outline(th) {
+  let s = 1;
+  for (const [k, a, p] of HARM) s += a * Math.sin(k * th + p);
+  return s;
+}
+
+function pose(over = {}) {
+  return Object.assign({
+    x: 0, y: 0, squash: 1, tilt: 0,
+    lidL: 0.42, lidR: 0.46, slantL: 0, slantR: 0,
+    gLx: 0, gLy: 0.1, gRx: 0, gRy: 0.1,
+    pupilL: 1, pupilR: 1, eyeL: 1, eyeR: 1,
+    cig: 0, cigLift: 0, ember: 0, smoke: 0, smokeT: 0, exhale: 0,
+    zzz: 0, zT: 0, sway: 0,
+    mouth: 0, mouthOpen: 0, hide: 0, window: 0,
+  }, over);
+}
+
+// ---------- grain (charcoal tooth) ----------
+let GRAIN = null;
+function grain(size) {
+  if (GRAIN && GRAIN.width === size * 2) return GRAIN;
+  const c = document.createElement('canvas');
+  c.width = c.height = size * 2;
+  const g = c.getContext('2d');
+  const img = g.createImageData(c.width, c.height);
+  const r = rng(SEED + 11);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const u = r();
+    if (u < 0.08) { img.data[i] = img.data[i + 1] = img.data[i + 2] = 0; img.data[i + 3] = 45 + r() * 70; }
+    else if (u < 0.15) { img.data[i] = 225; img.data[i + 1] = 220; img.data[i + 2] = 210; img.data[i + 3] = 18 + r() * 30; }
+  }
+  g.putImageData(img, 0, 0);
+  GRAIN = c;
+  return c;
+}
+
+// ---------- drawing helpers ----------
+function stroke(ctx, color, w, x0, y0, cx, cy, x1, y1) {
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.quadraticCurveTo(cx, cy, x1, y1);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = w;
+  ctx.stroke();
+}
+
+function wobblyLoop(ctx, cx, cy, rx, ry, n, S, J, amtS, amtJ) {
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const a = (TAU * i) / n;
+    const w = 1 + (S() - 0.5) * amtS + (J() - 0.5) * amtJ;
+    const x = cx + Math.cos(a) * rx * w, y = cy + Math.sin(a) * ry * w;
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+  ctx.closePath();
+}
+
+// ---------- body ----------
+function drawBody(ctx, r, P, S, J) {
+  // soft charcoal dust around the mass
+  ctx.beginPath();
+  for (let i = 0; i < 90; i++) {
+    const a = (TAU * i) / 90, rr = r * 0.98 * outline(a) + (J() - 0.5) * r * 0.03;
+    i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(18,18,17,0.30)';
+  ctx.fill();
+
+  // dense core
+  ctx.beginPath();
+  for (let i = 0; i < 90; i++) {
+    const a = (TAU * i) / 90, rr = r * 0.88 * outline(a) + (J() - 0.5) * r * 0.012;
+    i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#0f0f0e';
+  ctx.fill();
+
+  ctx.lineCap = 'round';
+  // interior hatching: mostly one diagonal direction, like a hand with a charcoal stick
+  for (let i = 0; i < 1400; i++) {
+    const a = S() * TAU, d = Math.sqrt(S()) * 0.86 * r * outline(a);
+    let x = Math.cos(a) * d, y = Math.sin(a) * d;
+    const hatch = S() < 0.72;
+    const ang = hatch ? -0.85 + (S() - 0.5) * 0.5 : S() * TAU;
+    const len = r * (0.04 + S() * 0.11);
+    const bend = (S() - 0.5) * len * 0.35;
+    const lit = x * 0.7 + y * 0.7 < -0.28 * r;
+    const u = S();
+    x += (J() - 0.5) * r * 0.012; y += (J() - 0.5) * r * 0.012;
+    const dx = Math.cos(ang) * len, dy = Math.sin(ang) * len;
+    let col, w;
+    if (lit && u < 0.55) { col = 'rgba(92,89,84,0.42)'; w = r * 0.007; }
+    else if (u < 0.6) { col = 'rgba(32,31,30,0.70)'; w = r * 0.013; }
+    else { col = 'rgba(4,4,4,0.88)'; w = r * 0.009; }
+    stroke(ctx, col, w, x - dx / 2, y - dy / 2, x - dy / len * bend, y + dx / len * bend, x + dx / 2, y + dy / 2);
+  }
+
+  // fur: radial hairs breaking the silhouette
+  for (let i = 0; i < 950; i++) {
+    const th = S() * TAU;
+    const edge = r * 0.9 * outline(th);
+    const start = edge * (0.76 + S() * 0.2);
+    const long = S() < 0.07;
+    const len = r * (long ? 0.26 + S() * 0.24 : 0.07 + S() * 0.18);
+    const sway = 0.12 * Math.sin(P.sway + th * 3) * (len / r) * 2.5;
+    const dir = th + (S() - 0.5) * 0.75 + sway + (J() - 0.5) * 0.14;
+    const bend = (S() - 0.5) * 0.9;
+    const u = S();
+    const x0 = Math.cos(th) * start, y0 = Math.sin(th) * start;
+    const x1 = x0 + Math.cos(dir) * len * 0.55, y1 = y0 + Math.sin(dir) * len * 0.55;
+    const x2 = x1 + Math.cos(dir + bend) * len * 0.45, y2 = y1 + Math.sin(dir + bend) * len * 0.45;
+    let col, w;
+    if (u < 0.35) { col = 'rgba(5,5,5,0.95)'; w = r * 0.017; }
+    else if (u < 0.65) { col = 'rgba(10,10,10,0.85)'; w = r * 0.011; }
+    else if (u < 0.88) { col = 'rgba(14,14,14,0.80)'; w = r * 0.006; }
+    else { col = 'rgba(96,93,88,0.55)'; w = r * 0.005; }
+    stroke(ctx, col, w, x0, y0, x1, y1, x2, y2);
+  }
+
+  // pencil underdrawing: two broken scribbled contour passes
+  for (let pass = 0; pass < 2; pass++) {
+    const n = 52;
+    for (let i = 0; i < n; i++) {
+      const skip = S() < 0.2;
+      const a0 = (TAU * i) / n + pass * 0.07, a1 = a0 + (TAU / n) * 1.2;
+      const k0 = 0.92 + (J() - 0.5) * 0.04, k1 = 0.92 + (J() - 0.5) * 0.04;
+      if (skip) continue;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a0) * r * k0 * outline(a0), Math.sin(a0) * r * k0 * outline(a0));
+      ctx.lineTo(Math.cos(a1) * r * k1 * outline(a1), Math.sin(a1) * r * k1 * outline(a1));
+      ctx.strokeStyle = 'rgba(70,68,64,0.35)';
+      ctx.lineWidth = r * 0.006;
+      ctx.stroke();
+    }
+  }
+}
+
+// ---------- eyes ----------
+function drawEye(ctx, r, ex, ey, rx, ry, E, S, J) {
+  // E: { lid, slant, gx, gy, pupil, outerLeft }
+  // socket shadow
+  ctx.beginPath();
+  ctx.ellipse(ex, ey + ry * 0.04, rx * 1.16, ry * 1.14, 0, 0, TAU);
+  ctx.fillStyle = 'rgba(0,0,0,0.85)';
+  ctx.fill();
+
+  wobblyLoop(ctx, ex, ey, rx, ry, 32, S, J, 0.035, 0.025);
+  const scl = new Path2D();
+  // rebuild same shape as a Path2D for clipping (same random sequence is not needed: use current path)
+  ctx.save();
+  ctx.fillStyle = '#d6d2c7';
+  ctx.fill();
+  ctx.clip();
+
+  // dirty shading: lower crescent and the shadow the lid casts
+  let g = ctx.createRadialGradient(ex - rx * 0.25, ey - ry * 0.35, ry * 0.2, ex, ey, ry * 1.15);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(0.7, 'rgba(60,57,52,0.25)');
+  g.addColorStop(1, 'rgba(25,24,22,0.75)');
+  ctx.fillStyle = g;
+  ctx.fillRect(ex - rx * 1.5, ey - ry * 1.5, rx * 3, ry * 3);
+
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 14; i++) {
+    const hx = ex + (S() - 0.5) * rx * 1.9, hy = ey + (S() - 0.1) * ry * 1.1, l = rx * (0.1 + S() * 0.18);
+    stroke(ctx, 'rgba(90,86,79,0.30)', r * 0.006, hx, hy, hx + l * 0.3, hy - l * 0.4, hx + l * 0.7, hy - l * 0.7);
+  }
+  // veins: tired eyes
+  for (let v = 0; v < 4; v++) {
+    const a = S() * TAU;
+    let vx = ex + Math.cos(a) * rx, vy = ey + Math.sin(a) * ry;
+    for (let s = 0; s < 4; s++) {
+      const nx = vx + (ex - vx) * 0.16 + (S() - 0.5) * rx * 0.14, ny = vy + (ey - vy) * 0.16 + (S() - 0.5) * ry * 0.14;
+      stroke(ctx, 'rgba(110,98,92,0.45)', r * 0.0045, vx, vy, (vx + nx) / 2, (vy + ny) / 2, nx, ny);
+      vx = nx; vy = ny;
+    }
+  }
+
+  // pupil (small, unfocused) with a scribbled grey iris ring
+  const px = ex + E.gx * rx * 0.46, py = ey + E.gy * ry * 0.42 + ry * 0.05;
+  ctx.beginPath(); ctx.arc(px, py, r * 0.112 * E.pupil, 0, TAU); ctx.fillStyle = '#2b2a28'; ctx.fill();
+  for (let i = 0; i < 10; i++) {
+    const a = S() * TAU, rr = r * 0.112 * E.pupil;
+    stroke(ctx, 'rgba(10,10,10,0.6)', r * 0.006, px + Math.cos(a) * rr * 0.4, py + Math.sin(a) * rr * 0.4,
+      px + Math.cos(a + 0.2) * rr * 0.7, py + Math.sin(a + 0.2) * rr * 0.7, px + Math.cos(a) * rr * (1 + (J() - 0.5) * 0.15), py + Math.sin(a) * rr);
+  }
+  ctx.beginPath(); ctx.arc(px + (J() - 0.5) * 0.6, py, r * 0.068 * E.pupil, 0, TAU); ctx.fillStyle = '#050505'; ctx.fill();
+  ctx.beginPath(); ctx.arc(px - r * 0.03, py - r * 0.032, r * 0.017, 0, TAU); ctx.fillStyle = 'rgba(170,165,156,0.8)'; ctx.fill();
+  if (E.window > 0) { // a pale window reflected in the eye
+    const s = r * 0.05;
+    ctx.fillStyle = `rgba(200,196,186,${0.55 * E.window})`;
+    ctx.fillRect(px + r * 0.01, py - r * 0.06, s * 0.45, s * 0.6);
+    ctx.fillRect(px + r * 0.01 + s * 0.55, py - r * 0.06, s * 0.45, s * 0.6);
+  }
+
+  // heavy upper lid
+  if (E.lid > 0.01) {
+    const top = ey - ry * 1.3;
+    const ly = ey - ry + E.lid * ry * 2.1;
+    const droop = ry * 0.16 * (0.4 + E.lid);
+    let lY = E.outerLeft ? ly + droop : ly - ry * 0.04;
+    let rY = E.outerLeft ? ly - ry * 0.04 : ly + droop;
+    // slant > 0 : inner corner lower (annoyed / skeptical)
+    const innerDelta = E.slant * ry * 0.45;
+    if (E.outerLeft) { rY += innerDelta; lY -= innerDelta * 0.4; } else { lY += innerDelta; rY -= innerDelta * 0.4; }
+    const midY = (lY + rY) / 2 + ry * 0.22;
+    ctx.beginPath();
+    ctx.moveTo(ex - rx * 1.3, top);
+    ctx.lineTo(ex - rx * 1.3, lY);
+    ctx.quadraticCurveTo(ex, midY, ex + rx * 1.3, rY);
+    ctx.lineTo(ex + rx * 1.3, top);
+    ctx.closePath();
+    ctx.fillStyle = '#121211';
+    ctx.fill();
+    for (let k = 0; k < 3; k++) {
+      const o = (J() - 0.5) * ry * 0.04;
+      stroke(ctx, k ? 'rgba(0,0,0,0.6)' : '#000', r * (k ? 0.012 : 0.03), ex - rx * 1.3, lY + o, ex, midY + o, ex + rx * 1.3, rY + o);
+    }
+    // a tired crease above the lid line
+    if (E.lid < 0.9) stroke(ctx, 'rgba(84,81,76,0.55)', r * 0.008, ex - rx * 0.8, lY - ry * 0.2, ex, midY - ry * 0.28, ex + rx * 0.8, rY - ry * 0.2);
+  }
+  ctx.restore();
+
+  // sketchy outline, two passes
+  ctx.lineCap = 'round';
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < 24; i++) {
+      const a0 = (TAU * i) / 24 + pass * 0.13, a1 = a0 + (TAU / 24) * 1.15;
+      const k0 = 1 + (J() - 0.5) * 0.04, k1 = 1 + (J() - 0.5) * 0.04;
+      ctx.beginPath();
+      ctx.moveTo(ex + Math.cos(a0) * rx * k0, ey + Math.sin(a0) * ry * k0);
+      ctx.lineTo(ex + Math.cos(a1) * rx * k1, ey + Math.sin(a1) * ry * k1);
+      ctx.strokeStyle = pass ? 'rgba(8,8,8,0.6)' : '#080808';
+      ctx.lineWidth = r * (pass ? 0.008 : 0.014);
+      ctx.stroke();
+    }
+  }
+  // bags under the eyes
+  ctx.beginPath(); ctx.ellipse(ex, ey + ry * 0.95, rx * 0.86, ry * 0.42, 0, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.strokeStyle = 'rgba(88,85,80,0.75)'; ctx.lineWidth = r * 0.012; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(ex + rx * 0.03, ey + ry * 1.15, rx * 0.72, ry * 0.42, 0, 0.2 * Math.PI, 0.8 * Math.PI);
+  ctx.strokeStyle = 'rgba(70,68,64,0.5)'; ctx.lineWidth = r * 0.009; ctx.stroke();
+
+  // closed: a sagging line instead of an eye
+  if (E.lid > 0.93) {
+    stroke(ctx, 'rgba(120,116,108,0.85)', r * 0.014, ex - rx * 0.85, ey + ry * 0.2, ex, ey + ry * 0.62 + (J() - 0.5) * 2, ex + rx * 0.85, ey + ry * 0.2);
+  }
+}
+
+// ---------- mouth: tiny, barely there ----------
+// mouth: -1 sad droop .. 0 flat .. +1 faint smirk; mouthOpen: 0..1 small 'o'
+function drawMouth(ctx, r, P, J) {
+  const mx = 0.02 * r, my = 0.36 * r, w = 0.075 * r;
+  ctx.lineCap = 'round';
+  if (P.mouthOpen > 0.05) {
+    ctx.beginPath();
+    ctx.ellipse(mx, my, w * 0.45 * (0.6 + P.mouthOpen * 0.4), w * 0.55 * P.mouthOpen + 1, 0, 0, TAU);
+    ctx.fillStyle = '#000'; ctx.fill();
+    ctx.strokeStyle = 'rgba(120,116,108,0.7)'; ctx.lineWidth = r * 0.007; ctx.stroke();
+    return;
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    const j = () => (J() - 0.5) * r * 0.008;
+    stroke(ctx, pass ? 'rgba(80,77,72,0.5)' : 'rgba(128,124,116,0.75)', r * (pass ? 0.006 : 0.009),
+      mx - w + j(), my + P.mouth * -w * 0.25 + j(), mx + w * 0.1, my + P.mouth * w * 0.25 + j() + w * 0.08 * Math.sin(1 + pass),
+      mx + w * 0.9 + j(), my - P.mouth * w * 0.3 + j() - w * 0.1);
+  }
+}
+
+// ---------- cigarette ----------
+function cigGeom(r, P) {
+  const ax = 0.2 * r, ay = (0.5 - 0.06 * P.cigLift) * r;
+  const ang = ((lerp(22, -12, P.cigLift)) * Math.PI) / 180;
+  const len = 0.62 * r, droop = 0.06 * r * (1 - P.cigLift);
+  return {
+    ax, ay, ang, len, droop,
+    tx: ax + Math.cos(ang) * (len + 0.02 * r) - Math.sin(ang) * droop,
+    ty: ay + Math.sin(ang) * (len + 0.02 * r) + Math.cos(ang) * droop,
+  };
+}
+
+function drawCigarette(ctx, r, P, S, J) {
+  const G = cigGeom(r, P);
+  const h = 0.078 * r;
+  ctx.save();
+  ctx.translate(G.ax, G.ay);
+  ctx.rotate(G.ang);
+  const y = (x) => (x / G.len) ** 2 * G.droop;
+  // loosely rolled paper: wavy edges, fatter in the middle, twisted at the back
+  const n = 9, top = [], bot = [];
+  for (let i = 0; i <= n; i++) {
+    const x = -0.08 * r + ((G.len + 0.08 * r) * i) / n;
+    const fat = 1 + 0.22 * Math.sin((i / n) * Math.PI) + (S() - 0.5) * 0.18;
+    top.push([x, y(x) - (h / 2) * fat + (J() - 0.5) * 0.8]);
+    bot.push([x, y(x) + (h / 2) * fat + (J() - 0.5) * 0.8]);
+  }
+  ctx.beginPath();
+  ctx.moveTo(top[0][0], top[0][1]);
+  for (const p of top) ctx.lineTo(p[0], p[1]);
+  for (let i = bot.length - 1; i >= 0; i--) ctx.lineTo(bot[i][0], bot[i][1]);
+  ctx.closePath();
+  ctx.fillStyle = '#cfc9bd';
+  ctx.fill();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#1e1d1b';
+  ctx.lineWidth = r * 0.012;
+  ctx.stroke();
+  // creases of a badly rolled paper
+  for (let i = 0; i < 6; i++) {
+    const x = -0.02 * r + S() * G.len * 0.85;
+    stroke(ctx, 'rgba(110,104,95,0.6)', r * 0.005, x, y(x) - h * 0.4, x + h * 0.3, y(x), x + h * 0.1, y(x) + h * 0.45);
+  }
+  // ash + ember at the tip
+  const tipX = G.len, tipY = y(G.len);
+  ctx.beginPath(); ctx.ellipse(tipX - h * 0.25, tipY, h * 0.42, h * 0.62, 0, 0, TAU); ctx.fillStyle = '#6f6b64'; ctx.fill();
+  const glow = ctx.createRadialGradient(tipX, tipY, 0, tipX, tipY, h * 3);
+  glow.addColorStop(0, `rgba(150,96,70,${0.35 * P.ember})`);
+  glow.addColorStop(1, 'rgba(150,96,70,0)');
+  ctx.fillStyle = glow; ctx.fillRect(tipX - h * 3, tipY - h * 3, h * 6, h * 6);
+  ctx.beginPath(); ctx.arc(tipX + h * 0.05, tipY, h * 0.45, 0, TAU); ctx.fillStyle = `rgba(116,70,52,${0.4 + 0.6 * P.ember})`; ctx.fill();
+  ctx.beginPath(); ctx.arc(tipX + h * 0.05, tipY, h * 0.22, 0, TAU); ctx.fillStyle = `rgba(222,205,184,${clamp01(P.ember * 1.6 - 0.6)})`; ctx.fill();
+  ctx.restore();
+
+  // fur overlapping the root, so it is stuck in him, not glued on
+  for (let i = 0; i < 16; i++) {
+    const a = Math.PI * 0.5 + (S() - 0.5) * 0.9;
+    const x0 = G.ax + (S() - 0.6) * r * 0.12, y0 = G.ay + (S() - 0.5) * r * 0.12;
+    const len = r * (0.05 + S() * 0.08);
+    stroke(ctx, 'rgba(6,6,6,0.9)', r * (0.006 + S() * 0.01), x0, y0, x0 + Math.cos(a - 0.6) * len * 0.5, y0 + Math.sin(a - 0.6) * len * 0.5, x0 + Math.cos(a - 1.2) * len, y0 + Math.sin(a - 1.2) * len);
+  }
+}
+
+// ---------- world-space effects ----------
+function toWorld(lx, ly, ox, oy, r, P) {
+  const sx = 1 / Math.sqrt(P.squash), sy = P.squash;
+  const x1 = lx * sx, y1 = ly * sy + r * (1 - sy) * 0.9;
+  const a = (P.tilt * Math.PI) / 180;
+  return [ox + x1 * Math.cos(a) - y1 * Math.sin(a), oy + x1 * Math.sin(a) + y1 * Math.cos(a)];
+}
+
+function drawSmokeRibbon(ctx, r, x, y, P, J) {
+  ctx.lineCap = 'round';
+  for (let s = 0; s < 3; s++) {
+    const seg = 34;
+    let px = x, py = y;
+    for (let i = 1; i <= seg; i++) {
+      const t = i / seg;
+      const nx = x + Math.sin(t * 7 + s * 1.7 - P.smokeT * TAU) * r * 0.1 * Math.min(1, t * 3) + t * r * (0.18 + s * 0.06) + (J() - 0.5) * 1.2;
+      const ny = y - t * r * 1.55;
+      const a = P.smoke * 0.55 * (1 - t) ** 1.2 * Math.min(1, t * 10);
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(nx, ny);
+      ctx.strokeStyle = `rgba(168,163,154,${a})`;
+      ctx.lineWidth = r * (0.008 + 0.02 * t);
+      ctx.stroke();
+      px = nx; py = ny;
+    }
+  }
+}
+
+function drawExhale(ctx, r, x, y, P) {
+  const prog = P.exhale;
+  if (prog <= 0) return;
+  const R = rng(SEED + 5);
+  const cx = x + r * 0.55 * prog + r * 0.1, cy = y - r * 0.55 * prog;
+  const rad = r * (0.12 + 0.6 * prog);
+  const alpha = 0.75 * (1 - prog) ** 1.3 * Math.min(1, prog * 8);
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+  g.addColorStop(0, `rgba(160,156,148,${alpha * 0.22})`);
+  g.addColorStop(1, 'rgba(160,156,148,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, rad, 0, TAU); ctx.fill();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 22; i++) {
+    const a = R() * TAU, d = Math.sqrt(R()) * rad * 0.8;
+    const cr = r * (0.05 + R() * 0.12) * (0.6 + prog);
+    const start = R() * TAU + prog * 2;
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, cr, start, start + Math.PI * (1 + R()));
+    ctx.strokeStyle = `rgba(176,171,162,${alpha * (0.4 + R() * 0.6)})`;
+    ctx.lineWidth = r * (0.008 + R() * 0.01);
+    ctx.stroke();
+  }
+  // the stream still leaving him
+  if (prog < 0.6) {
+    const k = 1 - prog / 0.6;
+    for (let s = 0; s < 4; s++) {
+      stroke(ctx, `rgba(176,171,162,${0.5 * k})`, r * 0.012, x, y - s * r * 0.02, (x + cx) / 2, y - r * 0.05 - s * r * 0.03, cx - rad * 0.4, cy + s * r * 0.03);
+    }
+  }
+}
+
+function drawZ(ctx, r, x, y, s, a, J) {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let pass = 0; pass < 2; pass++) {
+    const j = () => (J() - 0.5) * s * 0.18;
+    ctx.beginPath();
+    ctx.moveTo(x - s + j(), y - s + j());
+    ctx.lineTo(x + s + j(), y - s * 0.9 + j());
+    ctx.lineTo(x - s * 0.9 + j(), y + s + j());
+    ctx.lineTo(x + s + j(), y + s * 0.92 + j());
+    ctx.strokeStyle = `rgba(190,185,175,${a * (pass ? 0.4 : 0.9)})`;
+    ctx.lineWidth = r * (pass ? 0.008 : 0.016);
+    ctx.stroke();
+  }
+}
+
+// ---------- full frame ----------
+function renderFrame(canvas, P, boil) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  ctx.clearRect(0, 0, W, W);
+  const r = W * 0.29;
+  const ox = W * 0.5 + P.x * r, oy = W * 0.57 + P.y * r;
+  const S = rng(SEED);
+  const J = rng(SEED * 7919 + boil * 101 + 3);
+
+  // a soft shadow on an invisible floor; it shrinks and fades the higher he floats
+  {
+    const lift = clamp01(0.5 - P.y * 1.5);
+    const sw = r * (0.95 - 0.25 * lift), sh = r * 0.11;
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, `rgba(0,0,0,${0.55 - 0.25 * lift})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save();
+    ctx.translate(ox, W * 0.93);
+    ctx.scale(sw, sh);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, 1, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.translate(ox, oy);
+  ctx.rotate((P.tilt * Math.PI) / 180);
+  ctx.translate(0, r * (1 - P.squash) * 0.9);
+  ctx.scale(1 / Math.sqrt(P.squash), P.squash);
+  drawBody(ctx, r, P, S, J);
+  drawEye(ctx, r, -0.35 * r, -0.125 * r, 0.29 * r * P.eyeL, 0.33 * r * P.eyeL,
+    { lid: P.lidL, slant: P.slantL, gx: P.gLx, gy: P.gLy, pupil: P.pupilL, outerLeft: true, window: P.window }, S, J);
+  drawEye(ctx, r, 0.335 * r, -0.04 * r, 0.31 * r * P.eyeR, 0.35 * r * P.eyeR,
+    { lid: P.lidR, slant: P.slantR, gx: P.gRx, gy: P.gRy, pupil: P.pupilR, outerLeft: false, window: P.window }, S, J);
+  drawMouth(ctx, r, P, J);
+  if (P.cig > 0.02) drawCigarette(ctx, r, P, S, J);
+  ctx.restore();
+
+  if (P.cig > 0.02) {
+    const G = cigGeom(r, P);
+    const [tx, ty] = toWorld(G.tx, G.ty, ox, oy, r, P);
+    drawSmokeRibbon(ctx, r, tx, ty, P, J);
+    const [mx, my] = toWorld(G.ax + 0.05 * r, G.ay - 0.04 * r, ox, oy, r, P);
+    drawExhale(ctx, r, mx, my, P);
+  }
+  if (P.zzz > 0) {
+    for (let i = 0; i < 3; i++) {
+      const ph = (P.zT + i / 3) % 1;
+      const [bx, by] = toWorld(0.5 * r, -0.55 * r, ox, oy, r, P);
+      const a = P.zzz * (1 - ph) * Math.min(1, ph * 6);
+      drawZ(ctx, r, bx + ph * r * 0.45 + Math.sin(ph * 6) * r * 0.06, by - ph * r * 0.6, r * (0.06 + 0.07 * ph), a, J);
+    }
+  }
+
+  // charcoal tooth on everything that was drawn
+  const gr = grain(W);
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.drawImage(gr, -((boil * 37) % W), -((boil * 53) % W));
+  ctx.restore();
+}
+
+// ---------- the clips ----------
+// Each clip: { fps, frames, pose(i, t) } where t = i / frames in [0,1). Every clip loops.
+const L = (pairs, t) => { // piecewise-linear keyframes [[t, v], ...]
+  for (let i = 1; i < pairs.length; i++) if (t <= pairs[i][0]) {
+    const [t0, v0] = pairs[i - 1], [t1, v1] = pairs[i];
+    return lerp(v0, v1, smooth((t - t0) / (t1 - t0)));
+  }
+  return pairs[pairs.length - 1][1];
+};
+
+const CLIPS = {
+  // --- existence -----------------------------------------------------------
+  idle: { fps: 8, frames: 12, pose: (i, t) => pose({
+    y: 0.045 * Math.sin(TAU * t), squash: 1 + 0.02 * Math.sin(TAU * t + 1.2), tilt: 3 * Math.sin(TAU * t + 0.4),
+    gLx: 0.15 * Math.sin(TAU * t), gRx: 0.15 * Math.sin(TAU * t), sway: TAU * t }) },
+
+  still: { fps: 6, frames: 6, pose: (i, t) => pose({ lidL: 0.5, lidR: 0.54, gLy: 0.15, gRy: 0.15, sway: 0.3 }) },
+
+  drift: { fps: 8, frames: 16, pose: (i, t) => {
+    const x = 0.35 * Math.sin(TAU * t);
+    return pose({ x, y: 0.06 * Math.sin(TAU * t * 2 + 0.5), tilt: -10 * Math.cos(TAU * t), gLx: 0.5 * Math.cos(TAU * t), gRx: 0.5 * Math.cos(TAU * t),
+      lidL: 0.48, lidR: 0.5, sway: TAU * t });
+  } },
+
+  offscreen: { fps: 8, frames: 24, pose: (i, t) => {
+    // drifts out to the right, the frame stays empty for a while, comes back from the left
+    const x = L([[0, 0], [0.3, 3.2], [0.3001, 99], [0.6, 99], [0.6001, -3.2], [1, 0]], t);
+    return pose({ x, tilt: t < 0.3 ? -14 * (t / 0.3) : (t > 0.6 ? 10 * (1 - t) / 0.4 : 0), lidL: 0.5, lidR: 0.52,
+      gLx: t < 0.3 ? 0.8 : -0.2, gRx: t < 0.3 ? 0.8 : -0.2, y: 0.05 * Math.sin(TAU * t * 3), sway: TAU * t * 2 });
+  } },
+
+  // --- eyes ---------------------------------------------------------------
+  blink: { fps: 10, frames: 8, pose: (i, t) => {
+    const lid = [0.42, 0.42, 0.68, 0.97, 1, 0.82, 0.6, 0.45][i];
+    return pose({ lidL: lid, lidR: Math.min(1, lid + 0.04), y: 0.02 * Math.sin(TAU * t), sway: TAU * t });
+  } },
+
+  look_around: { fps: 8, frames: 20, pose: (i, t) => {
+    const gx = [0, -0.5, -0.9, -0.92, -0.9, -0.9, -0.4, 0.3, 0.9, 0.92, 0.9, 0.9, 0.6, 0.3, 0.3, 0.32, 0.3, 0.1, 0, 0][i];
+    const gy = [0.05, 0.05, 0.05, 0.1, 0.05, 0.05, 0, 0, 0.05, 0.05, 0.1, 0.05, -0.3, -0.75, -0.78, -0.75, -0.6, -0.1, 0.05, 0.05][i];
+    const blink = i === 18 ? 0.85 : 0;
+    return pose({ gLx: gx, gRx: gx, gLy: gy, gRy: gy, tilt: gx * 6, x: gx * 0.03, lidL: Math.max(0.32, blink), lidR: Math.max(0.36, blink),
+      y: 0.03 * Math.sin(TAU * t), sway: TAU * t });
+  } },
+
+  look_at_user: { fps: 6, frames: 8, pose: (i, t) => pose({
+    gLx: 0.08 + 0.02 * Math.sin(i * 2.3), gLy: 0.0, gRx: -0.08 + 0.02 * Math.cos(i * 1.7), gRy: 0.0,
+    pupilL: 1.22, pupilR: 1.22, lidL: 0.3, lidR: 0.33, squash: 1.02, y: 0.02 * Math.sin(TAU * t), sway: TAU * t }) },
+
+  eye_roll: { fps: 8, frames: 12, pose: (i, t) => {
+    const roll = win(t, 0.15, 0.75, 0.1, 0.15);
+    const a = Math.PI * 0.95 + Math.PI * 1.1 * smooth((t - 0.15) / 0.6);
+    const gx = lerp(0, Math.cos(a) * 0.85, roll), gy = lerp(0.1, Math.sin(a) * 0.85 - 0.05, roll);
+    return pose({ gLx: gx, gRx: gx, gLy: gy, gRy: gy, lidL: 0.55 - 0.25 * roll, lidR: 0.58 - 0.25 * roll, tilt: -5 * roll, mouth: -0.4, sway: TAU * t });
+  } },
+
+  stare_void: { fps: 6, frames: 8, pose: (i, t) => pose({
+    gLx: 0.02, gRx: 0.02, gLy: 0.32, gRy: 0.32, pupilL: 0.62, pupilR: 0.6, lidL: 0.5, lidR: 0.55,
+    squash: 1 + 0.01 * Math.sin(TAU * t), sway: 0.2 + 0.1 * Math.sin(TAU * t) }) },
+
+  window: { fps: 6, frames: 12, pose: (i, t) => pose({
+    gLx: -0.72, gRx: -0.72, gLy: -0.45, gRy: -0.45, lidL: 0.4, lidR: 0.44, window: 1, tilt: -7,
+    x: 0.03, y: 0.02 * Math.sin(TAU * t), mouth: -0.2, sway: TAU * t }) },
+
+  // --- sleep --------------------------------------------------------------
+  falling_asleep: { fps: 6, frames: 14, pose: (i, t) => {
+    const k = smooth(t / 0.85);
+    const nod = i === 5 ? 0.6 : 0; // one failed attempt to stay awake
+    return pose({ lidL: Math.min(1, lerp(0.45, 1, k) - nod * 0.4), lidR: Math.min(1, lerp(0.5, 1, k) - nod * 0.4), y: 0.1 * k, tilt: 9 * k,
+      gLy: 0.1 + 0.3 * k, gRy: 0.1 + 0.3 * k, squash: 1 - 0.02 * k, zzz: clamp01((t - 0.7) * 4), zT: t, sway: TAU * t });
+  } },
+
+  sleep: { fps: 6, frames: 12, pose: (i, t) => pose({
+    lidL: 1, lidR: 1, squash: 1 + 0.045 * Math.sin(TAU * t), y: 0.1 + 0.03 * Math.sin(TAU * t + 1.5),
+    tilt: 9 + 2 * Math.sin(TAU * t), zzz: 1, zT: t, mouthOpen: 0.25 + 0.15 * Math.sin(TAU * t), sway: TAU * t }) },
+
+  wake_up: { fps: 10, frames: 12, pose: (i, t) => {
+    const lid = [1, 1, 1, 0.05, 0, 0, 0, 0.1, 0.25, 0.35, 0.4, 0.42][i];
+    const jolt = [0, 0, 0, -0.12, -0.16, -0.1, -0.06, -0.03, 0, 0, 0, 0][i];
+    return pose({ lidL: lid, lidR: lid, y: 0.1 + jolt, tilt: i < 3 ? 9 : 0, pupilL: i > 2 && i < 8 ? 0.5 : 1, pupilR: i > 2 && i < 8 ? 0.48 : 1,
+      squash: i > 2 && i < 6 ? 1.1 : 1, eyeL: i > 2 && i < 7 ? 1.1 : 1, eyeR: i > 2 && i < 7 ? 1.12 : 1,
+      gLx: i > 7 ? -0.5 : 0, gRx: i > 7 ? -0.5 : 0, gLy: 0, gRy: 0, mouthOpen: i > 2 && i < 6 ? 0.7 : 0, sway: TAU * t });
+  } },
+
+  // --- pointless ----------------------------------------------------------
+  upside_down: { fps: 8, frames: 16, pose: (i, t) => {
+    const tilt = L([[0, 0], [0.25, 180], [0.75, 180], [1, 360]], t) + (t > 0.25 && t < 0.75 ? 4 * Math.sin(TAU * t * 2) : 0);
+    const th = (tilt * Math.PI) / 180;
+    const gx = -Math.sin(th) * 0.75, gy = -Math.cos(th) * 0.75; // pupils keep pointing at the real sky
+    return pose({ tilt, gLx: gx, gLy: gy, gRx: gx, gRy: gy, lidL: 0.36, lidR: 0.4, y: 0.05 * Math.sin(TAU * t * 2), sway: TAU * t });
+  } },
+
+  smoking: { fps: 8, frames: 12, pose: (i, t) => {
+    const drag = win(t, 0.12, 0.55, 0.2, 0.2);
+    return pose({ cig: 1, cigLift: drag, ember: 0.35 + 0.65 * win(t, 0.2, 0.6, 0.15, 0.35), smoke: 0.7, smokeT: t,
+      lidL: 0.45 + 0.35 * drag, lidR: 0.5 + 0.33 * drag, gLx: 0.3 * drag, gRx: 0.3 * drag, gLy: 0.1 + 0.35 * drag, gRy: 0.1 + 0.35 * drag,
+      squash: 1 + 0.045 * drag, y: 0.03 * Math.sin(TAU * t), sway: TAU * t });
+  } },
+
+  exhaling: { fps: 8, frames: 12, pose: (i, t) => pose({
+    cig: 1, ember: 0.4 * (1 - t) + 0.3, smoke: 0.5, smokeT: t, exhale: t,
+    lidL: 0.6, lidR: 0.64, gLx: 0.25, gRx: 0.25, gLy: -0.5, gRy: -0.5,
+    squash: 1 - 0.07 * Math.sin(Math.PI * t), y: 0.02 * Math.sin(TAU * t), sway: TAU * t }) },
+
+  bored: { fps: 6, frames: 12, pose: (i, t) => {
+    const gx = -0.6 + 0.15 * Math.sin(TAU * t), gy = 0.25;
+    return pose({ gLx: gx, gRx: gx, gLy: gy, gRy: gy, lidL: 0.64, lidR: 0.68, slantL: -0.2, slantR: -0.25, mouth: -0.6,
+      squash: 0.95 + 0.015 * Math.sin(TAU * t), y: 0.08, tilt: -6 + 2 * Math.sin(TAU * t), sway: TAU * t });
+  } },
+
+  // --- reactions & weird faces --------------------------------------------
+  annoyed: { fps: 8, frames: 8, pose: (i, t) => pose({
+    lidL: 0.55, lidR: 0.5, slantL: 0.7, slantR: 0.7, gLx: 0.15, gRx: 0.15, gLy: 0, gRy: 0, pupilL: 0.8, pupilR: 0.8,
+    squash: 0.97, tilt: -4 + (i < 2 ? -6 : 0), x: i < 2 ? -0.06 : 0, mouth: -1, sway: TAU * t }) },
+
+  funny_cross_eyed: { fps: 8, frames: 6, pose: (i, t) => pose({
+    gLx: 0.7, gRx: -0.7, gLy: 0.25, gRy: 0.25, lidL: 0.28, lidR: 0.3, squash: 1.03, tilt: 4 * Math.sin(TAU * t), mouth: 0.6, sway: TAU * t }) },
+
+  funny_startled: { fps: 8, frames: 6, pose: (i, t) => pose({
+    eyeL: 1.16, eyeR: 1.2, lidL: 0, lidR: 0, pupilL: 0.6, pupilR: 0.56, gLy: 0, gRy: 0, mouthOpen: 0.8,
+    squash: 1.1 + 0.02 * Math.sin(TAU * t * 2), y: -0.06, sway: TAU * t * 2 }) },
+
+  funny_skeptical: { fps: 6, frames: 6, pose: (i, t) => pose({
+    eyeL: 0.84, eyeR: 1.12, lidL: 0.62, slantL: 0.5, lidR: 0.18, gLx: 0.55, gRx: 0.55, gLy: 0.05, gRy: 0.05, mouth: 0.5,
+    tilt: -8 + 1.5 * Math.sin(TAU * t), sway: TAU * t }) },
+
+  funny_dizzy: { fps: 8, frames: 8, pose: (i, t) => pose({
+    gLx: 0.7 * Math.cos(TAU * t), gLy: 0.7 * Math.sin(TAU * t), gRx: 0.7 * Math.cos(-TAU * t + 1), gRy: 0.7 * Math.sin(-TAU * t + 1),
+    lidL: 0.3, lidR: 0.34, tilt: 7 * Math.sin(TAU * t), x: 0.04 * Math.cos(TAU * t), mouth: Math.sin(TAU * t), sway: TAU * t }) },
+
+  funny_squish: { fps: 8, frames: 8, pose: (i, t) => {
+    const s = 1 + 0.17 * Math.sin(TAU * t);
+    return pose({ squash: s, eyeL: 0.9 + 0.12 * (s - 0.83), eyeR: 0.92 + 0.12 * (s - 0.83), lidL: 0.25 + 0.3 * (1 - s), lidR: 0.25 + 0.3 * (1 - s),
+      y: -0.06 * Math.sin(TAU * t), sway: TAU * t });
+  } },
+};
+
+window.SOOT = { CLIPS, renderFrame, pose };

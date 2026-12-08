@@ -1,0 +1,147 @@
+package com.lastverav.wallpaper
+
+import android.app.WallpaperManager
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.service.wallpaper.WallpaperService
+import android.view.SurfaceHolder
+import com.lastverav.anim.STEP_MS
+import com.lastverav.life.Brain
+import com.lastverav.life.Reaction
+import com.lastverav.life.VeravState
+import com.lastverav.player.FrameCache
+import com.lastverav.player.LivePlayer
+import com.lastverav.player.Wanderer
+import kotlin.math.hypot
+import kotlin.math.min
+
+/**
+ * The "genuinely alive" mode: a live wallpaper where he roams the whole home screen continuously.
+ * 8 fps, drawn only while the wallpaper is visible; nothing runs when the screen is off or an app covers it.
+ */
+class VeravWallpaper : WallpaperService() {
+
+    override fun onCreateEngine(): Engine = VeravEngine()
+
+    private inner class VeravEngine : Engine() {
+        private val handler = Handler(Looper.getMainLooper())
+        private val frames = FrameCache(resources, 20 * 1024 * 1024)
+        private val player = LivePlayer(Brain(VeravState.of(this@VeravWallpaper)))
+        private val wanderer = Wanderer()
+        private val tick = Runnable { drawFrame() }
+
+        private var visible = false
+        private var w = 0
+        private var h = 0
+        private var lastAt = 0L
+        private var parallax = 0f
+
+        private val paper = Paint()
+        private val vignette = Paint()
+        private val sprite = Paint(Paint.FILTER_BITMAP_FLAG)
+        private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(169, 164, 154)
+            typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
+            textAlign = Paint.Align.CENTER
+        }
+        private val dst = RectF()
+        private val src = Rect()
+
+        init {
+            player.onScene = { s ->
+                wanderer.lazy = s.kind in setOf("sleeping", "doze", "void", "nothing", "window")
+            }
+        }
+
+        override fun onCreate(holder: SurfaceHolder) {
+            super.onCreate(holder)
+            setOffsetNotificationsEnabled(true)
+        }
+
+        override fun onVisibilityChanged(v: Boolean) {
+            visible = v
+            if (v) { lastAt = SystemClock.uptimeMillis(); drawFrame() } else handler.removeCallbacks(tick)
+        }
+
+        override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+            // Fires on fold/unfold too: cover screen and inner screen just get a different size.
+            w = width; h = height
+            paper.color = Color.rgb(18, 17, 16)
+            vignette.shader = RadialGradient(w / 2f, h * 0.45f, hypot(w.toFloat(), h.toFloat()) * 0.62f,
+                intArrayOf(Color.TRANSPARENT, Color.argb(190, 0, 0, 0)), floatArrayOf(0.35f, 1f), Shader.TileMode.CLAMP)
+            drawFrame()
+        }
+
+        override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            visible = false
+            handler.removeCallbacks(tick)
+            super.onSurfaceDestroyed(holder)
+        }
+
+        override fun onDestroy() {
+            handler.removeCallbacks(tick)
+            frames.clear()
+            super.onDestroy()
+        }
+
+        override fun onOffsetsChanged(xOffset: Float, yOffset: Float, xStep: Float, yStep: Float, xPx: Int, yPx: Int) {
+            parallax = xOffset - 0.5f
+        }
+
+        private fun spriteSize() = min(w, h) * 0.55f
+
+        override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
+            if (action == WallpaperManager.COMMAND_TAP) {
+                val cx = wanderer.x * w - parallax * w * 0.12f
+                val cy = wanderer.y * h
+                if (hypot(x - cx, y - cy) < spriteSize() * 0.38f) {
+                    val now = SystemClock.uptimeMillis()
+                    if (player.poke(now) == Reaction.FLOAT_AWAY) wanderer.floatAway(now)
+                }
+            }
+            return null
+        }
+
+        private fun drawFrame() {
+            handler.removeCallbacks(tick)
+            if (!visible || w == 0) return
+            val now = SystemClock.uptimeMillis()
+            val dt = ((now - lastAt).coerceIn(0, 250)) / 1000f
+            lastAt = now
+            val frameId = player.frame(now)
+            wanderer.update(dt, now)
+
+            val holder = surfaceHolder
+            val canvas: Canvas = try { holder.lockHardwareCanvas() } catch (e: Exception) { null } ?: return
+            try {
+                canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paper)
+                canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), vignette)
+                val size = spriteSize()
+                val cx = wanderer.x * w - parallax * w * 0.12f
+                val cy = wanderer.y * h
+                val bmp = frames[frameId]
+                src.set(0, 0, bmp.width, bmp.height)
+                dst.set(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2)
+                canvas.drawBitmap(bmp, src, dst, sprite)
+                player.message(now)?.let { (m, a) ->
+                    text.textSize = size * 0.06f
+                    text.alpha = (a * 255).toInt()
+                    canvas.drawText(m, cx.coerceIn(size * 0.6f, w - size * 0.6f), cy - size * 0.42f, text)
+                }
+            } finally {
+                holder.unlockCanvasAndPost(canvas)
+            }
+            handler.postDelayed(tick, STEP_MS)
+        }
+    }
+}

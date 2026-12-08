@@ -1,0 +1,182 @@
+package com.lastverav.ui
+
+import android.app.WallpaperManager
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Intent
+import android.os.Bundle
+import android.os.SystemClock
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.lastverav.anim.STEP_MS
+import com.lastverav.life.Brain
+import com.lastverav.life.Reaction
+import com.lastverav.life.VeravState
+import com.lastverav.player.FrameCache
+import com.lastverav.player.LivePlayer
+import com.lastverav.player.Wanderer
+import com.lastverav.wallpaper.VeravWallpaper
+import com.lastverav.widget.VeravWidget
+import com.lastverav.widget.WidgetDirector
+import kotlinx.coroutines.delay
+import kotlin.math.hypot
+import kotlin.math.min
+
+private val Chalk = Color(0xFFA9A49A)
+private val Dim = Color(0xFF5E5A54)
+private val Paper = Color(0xFF121110)
+
+class MainActivity : ComponentActivity() {
+
+    private val running = mutableStateOf(false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val state = VeravState.of(this)
+        val player = LivePlayer(Brain(state))
+        val wanderer = Wanderer()
+        player.onScene = { s -> wanderer.lazy = s.kind in setOf("sleeping", "doze", "void", "nothing", "window") }
+        val frames = FrameCache(resources)
+        setContent {
+            Box(Modifier.fillMaxSize().background(Paper)) {
+                Stage(player, wanderer, frames, running.value)
+                Settings(state, Modifier.align(Alignment.BottomEnd))
+            }
+        }
+    }
+
+    override fun onStart() { super.onStart(); running.value = true }
+    override fun onStop() { running.value = false; super.onStop() }
+
+    @Composable
+    private fun Settings(state: VeravState, modifier: Modifier) {
+        var open by remember { mutableStateOf(false) }
+        var clear by remember { mutableStateOf(state.clearBackground) }
+        var talk by remember { mutableStateOf(state.talkativeness) }
+        Column(
+            modifier.navigationBarsPadding().padding(20.dp).widthIn(max = 320.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (open) {
+                Option("widget background: " + if (clear) "transparent" else "almost black") {
+                    clear = !clear; state.clearBackground = clear; WidgetDirector.notifySettingsChanged(this@MainActivity)
+                }
+                Option("he talks: " + listOf("never", "rarely", "sometimes")[talk]) {
+                    talk = (talk + 1) % 3; state.talkativeness = talk
+                }
+                Option("put him on the home screen") { pinWidget() }
+                Option("let him roam the wallpaper") { setWallpaper() }
+            }
+            Text(if (open) "close" else "···", color = Dim, fontSize = 18.sp,
+                modifier = Modifier.clickable { open = !open }.padding(6.dp))
+        }
+    }
+
+    @Composable
+    private fun Option(text: String, onClick: () -> Unit) {
+        Text(text, color = Chalk, fontSize = 14.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
+            modifier = Modifier.clickable(onClick = onClick).padding(4.dp))
+    }
+
+    private fun pinWidget() {
+        val m = getSystemService(AppWidgetManager::class.java)
+        if (m.isRequestPinAppWidgetSupported) m.requestPinAppWidget(ComponentName(this, VeravWidget::class.java), null, null)
+    }
+
+    private fun setWallpaper() {
+        startActivity(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(
+            WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, VeravWallpaper::class.java)))
+    }
+}
+
+/** Full-screen, continuously animated Verav. Ticks at 8 fps only while the activity is visible. */
+@Composable
+private fun Stage(player: LivePlayer, wanderer: Wanderer, frames: FrameCache, running: Boolean) {
+    var now by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
+    LaunchedEffect(running) {
+        var last = SystemClock.uptimeMillis()
+        while (running) {
+            delay(STEP_MS)
+            val t = SystemClock.uptimeMillis()
+            wanderer.update(((t - last).coerceIn(0, 250)) / 1000f, t)
+            last = t
+            now = t
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val wPx = with(density) { maxWidth.toPx() }
+        val hPx = with(density) { maxHeight.toPx() }
+        val size = min(wPx, hPx) * 0.72f // he takes most of the screen, folded or unfolded
+        val cx = wanderer.x * wPx
+        val cy = wanderer.y * hPx
+        val frame = player.frame(now)
+
+        Canvas(
+            Modifier.fillMaxSize().pointerInput(Unit) {
+                detectTapGestures { p ->
+                    val dx = p.x - wanderer.x * this.size.width
+                    val dy = p.y - wanderer.y * this.size.height
+                    if (hypot(dx, dy) < min(this.size.width, this.size.height) * 0.72f * 0.36f) {
+                        val t = SystemClock.uptimeMillis()
+                        if (player.poke(t) == Reaction.FLOAT_AWAY) wanderer.floatAway(t)
+                    }
+                }
+            },
+        ) {
+            drawRect(Brush.radialGradient(listOf(Color.Transparent, Color(0xC0000000)),
+                center = Offset(this.size.width / 2, this.size.height * 0.45f), radius = hypot(this.size.width, this.size.height) * 0.62f))
+            val bmp = frames[frame].asImageBitmap()
+            drawImage(bmp, dstOffset = IntOffset((cx - size / 2).toInt(), (cy - size / 2).toInt()),
+                dstSize = IntSize(size.toInt(), size.toInt()))
+        }
+
+        player.message(now)?.let { (m, a) ->
+            Text(
+                m, color = Chalk.copy(alpha = a), fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
+                fontSize = 17.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.TopCenter)
+                    .padding(top = with(density) { (cy - size * 0.45f).coerceAtLeast(60f).toDp() })
+                    .widthIn(max = 300.dp),
+            )
+        }
+    }
+}

@@ -1,0 +1,57 @@
+package com.lastverav.player
+
+import com.lastverav.anim.STEP_MS
+import com.lastverav.anim.Scene
+import com.lastverav.life.Brain
+import com.lastverav.life.Reaction
+
+/**
+ * Plays his life continuously: scene after scene from the [Brain], one frame per 125 ms.
+ * Used by the companion screen and the live wallpaper.
+ */
+class LivePlayer(private val brain: Brain) {
+    private var steps = IntArray(0)
+    private var startedAt = 0L
+    var scene: Scene? = null
+        private set
+
+    private var message: String? = null
+    private var messageFrom = 0L
+    private var messageUntil = 0L
+
+    /** Called when a new scene starts (the wanderer uses it for "away"). */
+    var onScene: ((Scene) -> Unit)? = null
+
+    fun frame(now: Long): Int {
+        if (steps.isEmpty() || now - startedAt >= steps.size * STEP_MS) play(brain.nextScene(), now)
+        val i = ((now - startedAt) / STEP_MS).toInt().coerceIn(0, steps.size - 1)
+        return steps[i]
+    }
+
+    private fun play(s: Scene, now: Long) {
+        scene = s
+        steps = s.steps()
+        startedAt = now
+        s.message?.let {
+            message = it
+            messageFrom = now + 900
+            messageUntil = messageFrom + 6_500
+        }
+        onScene?.invoke(s)
+    }
+
+    /** Current message and its opacity (fades in and out), or null. */
+    fun message(now: Long): Pair<String, Float>? {
+        val m = message ?: return null
+        if (now < messageFrom) return null
+        if (now > messageUntil) { message = null; return null }
+        val a = minOf(1f, (now - messageFrom) / 600f, (messageUntil - now) / 900f)
+        return m to a
+    }
+
+    fun poke(now: Long): Reaction {
+        val (reaction, s) = brain.poke()
+        if (s != null) play(s, now)
+        return reaction
+    }
+}

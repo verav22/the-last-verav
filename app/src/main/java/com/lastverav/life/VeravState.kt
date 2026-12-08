@@ -1,0 +1,58 @@
+package com.lastverav.life
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/** His persistent condition and the user's settings. Plain SharedPreferences: tiny, offline, survives reboots. */
+class VeravState private constructor(private val p: SharedPreferences) {
+
+    var energy: Float
+        get() = p.getFloat("energy", 0.6f)
+        set(v) = p.edit().putFloat("energy", v.coerceIn(0f, 1f)).apply()
+
+    /** Rises when poked, decays by itself. */
+    var annoyance: Float
+        get() = p.getFloat("annoyance", 0f)
+        set(v) = p.edit().putFloat("annoyance", v.coerceIn(0f, 1f)).apply()
+
+    var asleep: Boolean
+        get() = p.getBoolean("asleep", false)
+        set(v) = p.edit().putBoolean("asleep", v).apply()
+
+    var lastScene: String
+        get() = p.getString("lastScene", "") ?: ""
+        set(v) = p.edit().putString("lastScene", v).apply()
+
+    var lastMessageAt: Long
+        get() = p.getLong("lastMessageAt", 0L)
+        set(v) = p.edit().putLong("lastMessageAt", v).apply()
+
+    private var lastAgedAt: Long
+        get() = p.getLong("lastAgedAt", 0L)
+        set(v) = p.edit().putLong("lastAgedAt", v).apply()
+
+    // ---- settings ----
+    var clearBackground: Boolean
+        get() = p.getBoolean("clearBackground", false)
+        set(v) = p.edit().putBoolean("clearBackground", v).apply()
+
+    /** 0 = never, 1 = rare, 2 = sometimes */
+    var talkativeness: Int
+        get() = p.getInt("talkativeness", 1)
+        set(v) = p.edit().putInt("talkativeness", v.coerceIn(0, 2)).apply()
+
+    /** Let time pass: awake he gets more tired, asleep he recovers, annoyance fades. */
+    fun age(now: Long) {
+        val last = lastAgedAt
+        lastAgedAt = now
+        if (last == 0L) return
+        val hours = ((now - last).coerceIn(0L, 12L * 3_600_000L)) / 3_600_000f
+        energy += if (asleep) 0.2f * hours else -0.06f * hours
+        annoyance *= Math.pow(0.5, hours * 60.0 / 8.0).toFloat() // half-life 8 minutes
+    }
+
+    companion object {
+        fun of(context: Context) =
+            VeravState(context.applicationContext.getSharedPreferences("verav", Context.MODE_PRIVATE))
+    }
+}
