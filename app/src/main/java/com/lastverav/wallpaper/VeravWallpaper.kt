@@ -103,6 +103,7 @@ class VeravWallpaper : WallpaperService() {
                 else if (after < before / 1.4f) player.react(PhoneEvent.FOLDED, now)
             }
             w = width; h = height
+            rainWindow.folded = folded()
             paper.color = Color.rgb(18, 17, 16)
             vignette.shader = RadialGradient(w / 2f, h * 0.45f, hypot(w.toFloat(), h.toFloat()) * 0.62f,
                 intArrayOf(Color.TRANSPARENT, Color.argb(190, 0, 0, 0)), floatArrayOf(0.35f, 1f), Shader.TileMode.CLAMP)
@@ -136,7 +137,9 @@ class VeravWallpaper : WallpaperService() {
             drawFrame() // follow the swipe right away rather than at the next 8 fps tick
         }
 
-        private fun spriteSize() = min(w, h) * 0.36f
+        /** The cover screen is tall and narrow: size him by its width there so he isn't tiny. */
+        private fun folded() = h > w * 1.8f
+        private fun spriteSize() = if (folded()) w * 0.62f else min(w, h) * 0.36f
 
         override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
             if (action == WallpaperManager.COMMAND_TAP) {

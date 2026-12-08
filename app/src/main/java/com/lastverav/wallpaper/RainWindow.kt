@@ -30,7 +30,13 @@ class RainWindow(res: Resources, private val rnd: Random = Random.Default) {
 
     /** Centre of the window in world units (1 = one screen wide) and screen-height fraction. */
     var worldX = 0.5f; private set
-    var y = 0.28f; private set
+    private var yUnit = 0.5f
+
+    /** Set by the wallpaper: true on the tall, narrow cover screen. */
+    var folded = false
+
+    /** Vertical centre as a fraction of screen height. Folded: lower and centred, clear of the clock and top icons. */
+    val y: Float get() = if (folded) 0.38f + 0.1f * yUnit else 0.18f + 0.14f * yUnit
     var alpha = 0f; private set
     val present: Boolean get() = alpha > 0.05f
 
@@ -53,8 +59,10 @@ class RainWindow(res: Resources, private val rnd: Random = Random.Default) {
             if (target == 0f) {
                 // appear somewhere in his world
                 target = 1f
-                worldX = 0.2f + rnd.nextFloat() * (world - 0.4f)
-                y = 0.16f + rnd.nextFloat() * 0.16f
+                // centred on one of the pages, give or take a little
+                val page = rnd.nextInt(maxOf(1, world.toInt()))
+                worldX = page + 0.4f + rnd.nextFloat() * 0.2f
+                yUnit = rnd.nextFloat()
                 nextChangeAt = now + rnd.nextLong(3 * 60_000L, 8 * 60_000L)
             } else {
                 target = 0f
@@ -72,7 +80,7 @@ class RainWindow(res: Resources, private val rnd: Random = Random.Default) {
 
     fun draw(c: Canvas, w: Int, h: Int, viewLeft: Float, now: Long) {
         if (!onScreen(viewLeft)) return
-        val fw = min(w, h) * 0.34f
+        val fw = if (folded) w * 0.6f else min(w, h) * 0.34f
         val fh = fw * 1.25f
         val cx = screenX(viewLeft) * w
         val cy = y * h
