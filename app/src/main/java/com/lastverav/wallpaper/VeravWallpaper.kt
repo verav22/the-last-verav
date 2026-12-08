@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
+import android.util.TypedValue
 import android.view.SurfaceHolder
 import com.lastverav.anim.STEP_MS
 import com.lastverav.life.Brain
@@ -42,6 +43,9 @@ class VeravWallpaper : WallpaperService() {
         private val player = LivePlayer(Brain(VeravState.of(this@VeravWallpaper)))
         private val wanderer = Wanderer()
         private val rainWindow = RainWindow(resources)
+        private val ash = AshLayer(VeravState.of(this@VeravWallpaper))
+        private var lastClip = ""
+        private val minTextPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, resources.displayMetrics)
         private val motion = PhoneMotion(this@VeravWallpaper) { e ->
             player.react(e, SystemClock.uptimeMillis())
             drawFrame()
@@ -60,6 +64,7 @@ class VeravWallpaper : WallpaperService() {
             color = Color.rgb(169, 164, 154)
             typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
             textAlign = Paint.Align.CENTER
+            setShadowLayer(8f, 0f, 2f, Color.BLACK)
         }
         private val dst = RectF()
         private val src = Rect()
@@ -79,6 +84,7 @@ class VeravWallpaper : WallpaperService() {
             visible = v
             if (v) {
                 lastAt = SystemClock.uptimeMillis()
+                ash.load() // picks up "clean up the ashes" from the app
                 motion.start()
                 drawFrame()
             } else {
@@ -146,6 +152,20 @@ class VeravWallpaper : WallpaperService() {
             return null
         }
 
+        /** Ash falls when he taps the cigarette after a drag; a butt is left when he finishes. */
+        private fun leaveAsh(now: Long) {
+            val clip = player.clipAt(now)
+            if (clip == lastClip) return
+            val smoking = setOf("smoke_hold", "smoking", "exhaling", "smoke_ring")
+            val size = spriteSize()
+            // where the cigarette tip is in his frame (see cigGeom in soot-rig.js)
+            val tipX = wanderer.viewLeft + (wanderer.screenX * w + 0.23f * size) / w
+            val tipY = (wanderer.y * h + 0.3f * size) / h
+            if (lastClip == "smoking" && clip in smoking && kotlin.random.Random.nextFloat() < 0.8f) ash.drop(tipX, tipY, butt = false)
+            if (lastClip in smoking && clip !in smoking) ash.drop(tipX, tipY, butt = true)
+            lastClip = clip
+        }
+
         private fun drawFrame() {
             handler.removeCallbacks(tick)
             if (!visible || w == 0) return
@@ -164,6 +184,7 @@ class VeravWallpaper : WallpaperService() {
             }
             val frameId = player.frame(now)
             wanderer.update(dt, now)
+            leaveAsh(now)
 
             val holder = surfaceHolder
             val canvas: Canvas = try { holder.lockHardwareCanvas() } catch (e: Exception) { null } ?: return
@@ -171,6 +192,7 @@ class VeravWallpaper : WallpaperService() {
                 canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paper)
                 rainWindow.draw(canvas, w, h, wanderer.viewLeft, now)
                 canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), vignette)
+                ash.draw(canvas, w, h, wanderer.viewLeft, spriteSize())
                 val size = spriteSize()
                 val cx = wanderer.screenX * w
                 val cy = wanderer.y * h
@@ -179,7 +201,7 @@ class VeravWallpaper : WallpaperService() {
                 dst.set(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2)
                 canvas.drawBitmap(bmp, src, dst, sprite)
                 if (cx > -size * 0.3f && cx < w + size * 0.3f) player.message(now)?.let { (m, a) ->
-                    text.textSize = size * 0.06f
+                    text.textSize = maxOf(size * 0.08f, minTextPx)
                     text.alpha = (a * 255).toInt()
                     canvas.drawText(m, cx.coerceIn(size * 0.6f, w - size * 0.6f), cy - size * 0.42f, text)
                 }

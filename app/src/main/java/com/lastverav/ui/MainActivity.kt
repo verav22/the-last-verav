@@ -109,6 +109,8 @@ class MainActivity : ComponentActivity() {
         var clear by remember { mutableStateOf(state.clearBackground) }
         var talk by remember { mutableStateOf(state.talkativeness) }
         var mood by remember { mutableStateOf(state.mood) }
+        var smoke by remember { mutableStateOf(state.smokiness) }
+        var ashGone by remember { mutableStateOf(false) }
         Column(
             modifier.navigationBarsPadding().padding(20.dp).widthIn(max = 320.dp),
             horizontalAlignment = Alignment.End,
@@ -121,8 +123,14 @@ class MainActivity : ComponentActivity() {
                 Option("mood: " + if (mood == 0) "miserable" else "mildly okay (still not happy)") {
                     mood = 1 - mood; state.mood = mood; WidgetDirector.notifySettingsChanged(this@MainActivity)
                 }
-                Option("he talks: " + listOf("never", "rarely", "sometimes")[talk]) {
-                    talk = (talk + 1) % 3; state.talkativeness = talk
+                Option("he talks: " + listOf("never", "rarely", "sometimes", "often", "won't shut up")[talk]) {
+                    talk = (talk + 1) % 5; state.talkativeness = talk
+                }
+                Option("he smokes: " + listOf("never", "sometimes", "often", "like a chimney")[smoke]) {
+                    smoke = (smoke + 1) % 4; state.smokiness = smoke; WidgetDirector.notifySettingsChanged(this@MainActivity)
+                }
+                Option(if (ashGone) "ashes cleaned. he'll make more." else "clean up his ashes") {
+                    state.ash = ""; ashGone = true
                 }
                 Option("put him on the home screen") { pinWidget() }
                 Option("let him roam the wallpaper") { setWallpaper() }

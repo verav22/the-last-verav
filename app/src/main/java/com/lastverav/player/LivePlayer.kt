@@ -12,6 +12,7 @@ import com.lastverav.life.Reaction
  */
 class LivePlayer(val brain: Brain) {
     private var steps = IntArray(0)
+    private var clips = emptyArray<String>()
     private var startedAt = 0L
     var scene: Scene? = null
         private set
@@ -32,6 +33,7 @@ class LivePlayer(val brain: Brain) {
     private fun play(s: Scene, now: Long) {
         scene = s
         steps = s.steps()
+        clips = s.stepClips()
         startedAt = now
         s.message?.let {
             message = it
@@ -39,6 +41,12 @@ class LivePlayer(val brain: Brain) {
             messageUntil = messageFrom + 6_500
         }
         onScene?.invoke(s)
+    }
+
+    /** Name of the clip playing right now (e.g. "smoking"). */
+    fun clipAt(now: Long): String {
+        if (clips.isEmpty()) return ""
+        return clips[((now - startedAt) / STEP_MS).toInt().coerceIn(0, clips.size - 1)]
     }
 
     /** Current message and its opacity (fades in and out), or null. */

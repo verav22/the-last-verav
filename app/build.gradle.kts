@@ -14,8 +14,8 @@ android {
         applicationId = "com.lastverav"
         minSdk = 31          // Android 12+: responsive widget sizing, system widget corners
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     // A fixed debug key, committed on purpose: GitHub's build servers would otherwise make a new

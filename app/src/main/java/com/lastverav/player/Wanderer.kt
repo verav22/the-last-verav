@@ -54,7 +54,7 @@ class Wanderer(private val rnd: Random = Random.Default) {
         vx += ((tx - x) * k - vx * c) * dtSec
         vy += ((ty - y) * k - vy * c) * dtSec
         // Floating, not flying: cap the speed so a trip across pages takes a while.
-        val maxV = if (lazy) 0.04f else 0.13f
+        val maxV = if (lazy) 0.05f else 0.16f
         if (abs(vx) > maxV) vx = maxV * sign(vx)
         if (abs(vy) > maxV) vy = maxV * sign(vy)
         x += vx * dtSec
@@ -74,7 +74,7 @@ class Wanderer(private val rnd: Random = Random.Default) {
         tx = if (nearYou) viewLeft + m + rnd.nextFloat() * (1f - 2 * m)
         else m + rnd.nextFloat() * (world - 2 * m)
         ty = if (lazy) 0.6f + rnd.nextFloat() * 0.15f else 0.18f + rnd.nextFloat() * 0.62f
-        nextMoveAt = now + if (lazy) rnd.nextLong(20_000, 40_000) else rnd.nextLong(9_000, 26_000)
+        nextMoveAt = now + if (lazy) rnd.nextLong(15_000, 30_000) else rnd.nextLong(6_000, 16_000)
     }
 
     /** Float off the side of the current screen; returns some time later. */

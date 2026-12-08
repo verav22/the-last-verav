@@ -20,7 +20,16 @@ class Scene(
      * resampled onto the 8 fps grid; long holds simply repeat the same id, which costs nothing
      * because Android shares the decoded drawable between identical resource ids.
      */
-    fun steps(maxSteps: Int = Int.MAX_VALUE): IntArray {
+    fun steps(maxSteps: Int = Int.MAX_VALUE): IntArray = flatten(maxSteps, null)
+
+    /** The clip name playing at each step (same length as [steps]). */
+    fun stepClips(maxSteps: Int = Int.MAX_VALUE): Array<String> {
+        val names = ArrayList<String>(256)
+        flatten(maxSteps, names)
+        return names.toTypedArray()
+    }
+
+    private fun flatten(maxSteps: Int, names: MutableList<String>?): IntArray {
         val out = ArrayList<Int>(256)
         var clock = 0.0
         var nextStep = 0.0
@@ -32,6 +41,7 @@ class Scene(
                     val end = clock + frameMs
                     while (nextStep < end) {
                         out.add(f)
+                        names?.add(beat.clip)
                         nextStep += STEP_MS
                         if (out.size >= maxSteps) return out.toIntArray()
                     }

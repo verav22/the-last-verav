@@ -64,6 +64,14 @@ back and he's dizzy. Shake it and he's not a snow globe. Fold or unfold and he n
 changing size. Tap twice quickly: "what. again." Three times: annoyed. Four: he leaves.
 Tap anywhere else and he glances toward it.
 
+**Settings** (app → `···`): how often he talks (never / rarely / sometimes / often / won't shut up),
+how often he smokes (never / sometimes / often / like a chimney), mood, widget background,
+and "clean up his ashes".
+
+**Ashes** (wallpaper): when he taps his cigarette after a drag, flakes fall and leave a small
+charcoal pile; when he finishes, he leaves a crushed butt. Piles fade away after 20–45 minutes,
+butts after 40–70. Remembered across restarts.
+
 **The window** (wallpaper): every few minutes a charcoal window fades in somewhere in his world,
 with rain falling outside, drops sliding down the glass and the odd far-off flicker. He drifts
 over and stares out of it. It stays a few minutes, then fades away.

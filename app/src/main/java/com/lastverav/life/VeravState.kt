@@ -50,10 +50,20 @@ class VeravState private constructor(private val p: SharedPreferences) {
         get() = p.getInt("mood", 0)
         set(v) = p.edit().putInt("mood", v.coerceIn(0, 1)).apply()
 
-    /** 0 = never, 1 = rare, 2 = sometimes */
+    /** 0 = never, 1 = rarely, 2 = sometimes, 3 = often, 4 = won't shut up */
     var talkativeness: Int
-        get() = p.getInt("talkativeness", 1)
-        set(v) = p.edit().putInt("talkativeness", v.coerceIn(0, 2)).apply()
+        get() = p.getInt("talk2", 2)
+        set(v) = p.edit().putInt("talk2", v.coerceIn(0, 4)).apply()
+
+    /** 0 = never, 1 = sometimes, 2 = often, 3 = like a chimney */
+    var smokiness: Int
+        get() = p.getInt("smokiness", 2)
+        set(v) = p.edit().putInt("smokiness", v.coerceIn(0, 3)).apply()
+
+    /** Ash piles and butts left on the wallpaper, serialized by AshLayer. */
+    var ash: String
+        get() = p.getString("ash", "") ?: ""
+        set(v) = p.edit().putString("ash", v).apply()
 
     /** Let time pass: awake he gets more tired, asleep he recovers, annoyance fades. */
     fun age(now: Long) {

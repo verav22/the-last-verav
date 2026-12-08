@@ -17,6 +17,11 @@ enum class PhoneEvent(val kind: String) { FLIPPED("flipped"), UNFLIPPED("unflipp
  */
 class Brain(private val state: VeravState, private val rnd: Random = Random.Default) {
 
+    private companion object {
+        /** never, sometimes, often, like a chimney */
+        val SMOKE_FACTOR = floatArrayOf(0f, 0.6f, 1.8f, 4.5f)
+    }
+
     /** Set by the live wallpaper: -1 a window is to his left, +1 to his right, 0 no window nearby. */
     var windowSide = 0
 
@@ -31,7 +36,7 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
 
     // ------------------------------------------------------------------ scenes
     private fun build(kind: String): List<Beat> = when (kind) {
-        "nothing" -> listOf(b("still", r(6, 14)), b("blink"), b("still", r(4, 8)))
+        "nothing" -> listOf(b("still", r(5, 10)), b("blink"), b("still", r(3, 6)))
         "floating" -> listOf(b("idle", r(5, 9)), b("blink"), b("idle", r(5, 9)))
         "drifting" -> listOf(b("idle", 3), b("drift", r(3, 6)), b("idle", 3), b("blink"))
         "looking" -> listOf(b("still", 6), b("look_around", r(1, 2)), b("idle", 4), b("blink"), b("still", 6))
@@ -70,7 +75,7 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
             )
         }
         val base = mapOf(
-            "nothing" to 2.5f,
+            "nothing" to 1.8f,
             "floating" to 3f,
             "drifting" to 3f,
             "looking" to 3f,
@@ -79,7 +84,7 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
             "window" to 1.5f * (if (windowSide != 0) 5f else 1f),
             "eye_roll" to 1.3f,
             "upside" to 1.2f * (0.5f + e),
-            "smoke" to 1.5f + (if (evening || night) 1.2f else 0f),
+            "smoke" to (1.5f + (if (evening || night) 1.2f else 0f)) * SMOKE_FACTOR[state.smokiness],
             "weird" to 1.8f * (0.4f + e),
             "bored" to 2f,
             "away" to 1f,
@@ -93,7 +98,7 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
     }
 
     private fun pick(w: Map<String, Float>, avoid: String): String {
-        val adjusted = w.mapValues { (k, v) -> if (k == avoid) v * 0.15f else v }
+        val adjusted = w.filterValues { it > 0f }.mapValues { (k, v) -> if (k == avoid) v * 0.15f else v }
         var x = rnd.nextFloat() * adjusted.values.sum()
         for ((k, v) in adjusted) { x -= v; if (x <= 0f) return k }
         return adjusted.keys.first()
@@ -104,7 +109,9 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
         val (chance, cooldown) = when (state.talkativeness) {
             0 -> return null
             1 -> 0.07f to 25 * 60_000L
-            else -> 0.18f to 6 * 60_000L
+            2 -> 0.2f to 5 * 60_000L
+            3 -> 0.4f to 2 * 60_000L
+            else -> 0.65f to 45_000L
         }
         if (now - state.lastMessageAt < cooldown || rnd.nextFloat() > chance) return null
         state.lastMessageAt = now
