@@ -58,6 +58,16 @@ hour (dozing and smoking at night), his energy (drops while awake, recovers asle
 annoyance (rises when you poke him, half-life 8 minutes). Messages are rare: about 7 % of scenes
 with a 25-minute cooldown on "rarely", never while asleep, or switched off entirely.
 
+**Phone reactions** (companion app and wallpaper, accelerometer only while he's on screen):
+turn the phone upside down and he flips round to stay upright for you, then complains; turn it
+back and he's dizzy. Shake it and he's not a snow globe. Fold or unfold and he notices the room
+changing size. Tap twice quickly: "what. again." Three times: annoyed. Four: he leaves.
+Tap anywhere else and he glances toward it.
+
+**The window** (wallpaper): every few minutes a charcoal window fades in somewhere in his world,
+with rain falling outside, drops sliding down the glass and the odd far-off flicker. He drifts
+over and stares out of it. It stays a few minutes, then fades away.
+
 **Tapping** gives an unpredictable reaction: he looks at you, gets annoyed and rolls his eyes,
 ignores you completely, says something, or floats away. Asleep, he sometimes wakes up, sometimes
 sleeps through it. The more you poke, the more annoyed and the more likely to leave.

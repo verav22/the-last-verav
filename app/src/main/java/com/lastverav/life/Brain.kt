@@ -7,12 +7,18 @@ import kotlin.random.Random
 
 enum class Reaction { LOOK, ANNOYED, IGNORE, SPEAK, FLOAT_AWAY, WAKE }
 
+/** Things that happen to the phone. */
+enum class PhoneEvent(val kind: String) { FLIPPED("flipped"), UNFLIPPED("unflipped"), SHAKEN("shaken"), UNFOLDED("unfolded"), FOLDED("folded") }
+
 /**
  * Decides what he does next. Mostly nothing. The weights lean toward long, quiet scenes
  * (staring, hovering, half-asleep) broken up by short pointless events, and shift with
  * the time of day, how tired he is and how much you have been poking him.
  */
 class Brain(private val state: VeravState, private val rnd: Random = Random.Default) {
+
+    /** Set by the live wallpaper: -1 a window is to his left, +1 to his right, 0 no window nearby. */
+    var windowSide = 0
 
     private fun r(a: Int, b: Int) = rnd.nextInt(a, b + 1)
     private val okay get() = state.mood == 1
@@ -25,16 +31,23 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
 
     // ------------------------------------------------------------------ scenes
     private fun build(kind: String): List<Beat> = when (kind) {
-        "nothing" -> listOf(b("still", r(12, 24)), b("blink"), b("still", r(6, 12)))
+        "nothing" -> listOf(b("still", r(6, 14)), b("blink"), b("still", r(4, 8)))
         "floating" -> listOf(b("idle", r(5, 9)), b("blink"), b("idle", r(5, 9)))
         "drifting" -> listOf(b("idle", 3), b("drift", r(3, 6)), b("idle", 3), b("blink"))
         "looking" -> listOf(b("still", 6), b("look_around", r(1, 2)), b("idle", 4), b("blink"), b("still", 6))
         "watching_you" -> listOf(b("still", 4), b("look_at_user", r(6, 12)), b("blink"), b("look_at_user", 4))
         "void" -> listOf(b("stare_void", r(15, 25)), b("blink"), b("stare_void", 5))
-        "window" -> listOf(b("window", r(8, 14)), b("blink"), b("window", 4), b("idle", 2))
+        "window" -> {
+            val w = if (windowSide > 0) "window_right" else "window"
+            listOf(b(w, r(8, 14)), b("blink"), b(w, 4), b("idle", 2))
+        }
         "eye_roll" -> listOf(b("idle", 4), b("eye_roll"), b("still", 10), b("blink"))
         "upside" -> listOf(b("idle", 2), b("upside_down", r(1, 2)), b("still", 6))
-        "smoke" -> listOf(b("still", 3), b("smoking"), b("exhaling"), b("idle", 3), b("smoking"), b("exhaling"), b("still", 5), b("blink"))
+        // a whole cigarette: he holds it, drags, exhales, blows a ring, keeps it going
+        "smoke" -> listOf(
+            b("still", 2), b("smoke_hold", 2), b("smoking"), b("exhaling"), b("smoke_hold", r(2, 4)),
+            b("smoking"), b("smoke_ring"), b("smoke_hold", r(2, 4)), b("smoking"), b("exhaling"), b("smoke_hold", 2), b("idle", 2),
+        )
         "weird" -> listOf(b("idle", 3), b(funny.random(rnd), r(3, 6)), b("idle", 2), b("blink"), b("still", 4))
         "bored" -> listOf(b("bored", r(8, 14)), b("blink"), b("bored", 4))
         "away" -> listOf(b("idle", 2), b("offscreen"), b("still", 6), b("blink"))
@@ -57,19 +70,19 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
             )
         }
         val base = mapOf(
-            "nothing" to 5f,
+            "nothing" to 2.5f,
             "floating" to 3f,
-            "drifting" to 2f,
-            "looking" to 2f,
-            "watching_you" to 1.2f,
+            "drifting" to 3f,
+            "looking" to 3f,
+            "watching_you" to 2f,
             "void" to 2f + (1f - e),
-            "window" to 1.5f,
-            "eye_roll" to 1f,
-            "upside" to 0.8f * (0.5f + e),
-            "smoke" to 1.1f + (if (evening || night) 1.2f else 0f),
-            "weird" to 1f * (0.4f + e),
+            "window" to 1.5f * (if (windowSide != 0) 5f else 1f),
+            "eye_roll" to 1.3f,
+            "upside" to 1.2f * (0.5f + e),
+            "smoke" to 1.5f + (if (evening || night) 1.2f else 0f),
+            "weird" to 1.8f * (0.4f + e),
             "bored" to 2f,
-            "away" to 0.7f,
+            "away" to 1f,
             "doze" to 0.3f + (1f - e) * 3f + (if (night) 4f else 0f),
         )
         if (!okay) return base
@@ -115,6 +128,26 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
         state.age(now)
         val a = state.annoyance
         state.annoyance = a + 0.25f
+        val talk = state.talkativeness > 0
+        val streak = if (now - state.lastPokeAt < 25_000L) state.pokeStreak + 1 else 1
+        state.pokeStreak = streak
+        state.lastPokeAt = now
+
+        if (!state.asleep && streak >= 2) {
+            val (reaction, scene) = when (streak) {
+                2 -> Reaction.SPEAK to Scene("watching_you",
+                    listOf(b("unimpressed", 3), b("blink"), b("look_at_user", 4), b("still", 6)), if (talk) Thoughts.again(rnd) else null)
+                3 -> Reaction.ANNOYED to Scene("annoyed",
+                    listOf(b("annoyed", 3), b("eye_roll"), b("unimpressed", 3), b("bored", 4)), if (talk) "i'm not a button." else null)
+                else -> {
+                    state.pokeStreak = 0
+                    Reaction.FLOAT_AWAY to Scene("away",
+                        listOf(b("annoyed"), b("drift"), b("offscreen"), b("still", 6)), if (talk) "that's it. i'm leaving." else null)
+                }
+            }
+            state.lastScene = scene.kind
+            return reaction to scene
+        }
 
         if (state.asleep) {
             if (rnd.nextFloat() < 0.3f) return Reaction.IGNORE to null // sleeps through it
@@ -128,8 +161,8 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
         val w = mapOf(
             Reaction.LOOK to 3f - a * 2f + (if (okay) 1f else 0f),
             Reaction.ANNOYED to (1f + a * 4f) * (if (okay) 0.5f else 1f),
-            Reaction.IGNORE to 2f + a * 2f,
-            Reaction.SPEAK to if (state.talkativeness > 0) 1.5f + (if (okay) 0.5f else 0f) else 0f,
+            Reaction.IGNORE to 0.6f + a * 2f,
+            Reaction.SPEAK to if (state.talkativeness > 0) 2f + (if (okay) 0.5f else 0f) else 0f,
             Reaction.FLOAT_AWAY to 0.8f + a * 2.5f,
         ).mapValues { it.value.coerceAtLeast(0.1f) }
             .filterKeys { it != Reaction.SPEAK || state.talkativeness > 0 }
@@ -150,5 +183,33 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
         }
         scene?.let { state.lastScene = it.kind }
         return reaction to scene
+    }
+
+    // ------------------------------------------------------------ the phone moved
+    /** The phone was flipped, shaken, folded or unfolded. He always notices. */
+    fun react(event: PhoneEvent, now: Long = System.currentTimeMillis()): Scene {
+        state.age(now)
+        val wasAsleep = state.asleep
+        state.asleep = false
+        val wake = if (wasAsleep) listOf(b("wake_up")) else emptyList()
+        val beats = wake + when (event) {
+            PhoneEvent.FLIPPED -> listOf(b("flip_turn"), b("flip_hold", 40)) // he stays upright for you until you turn it back
+            PhoneEvent.UNFLIPPED -> listOf(b("flip_back"), b("funny_dizzy", 3), b("annoyed", 2), b("idle", 2))
+            PhoneEvent.SHAKEN -> listOf(b("funny_startled", 2), b("funny_dizzy", 4), b("annoyed", 2), b("idle", 2))
+            PhoneEvent.UNFOLDED -> listOf(b("funny_startled"), b("look_around"), b("idle", 3))
+            PhoneEvent.FOLDED -> listOf(b("annoyed"), b("bored", 3))
+        }
+        state.annoyance = state.annoyance + if (event == PhoneEvent.SHAKEN || event == PhoneEvent.FLIPPED) 0.2f else 0f
+        state.lastScene = event.kind
+        val text = if (state.talkativeness > 0) Thoughts.reactions.getValue(event.kind).random(rnd) else null
+        return Scene(event.kind, beats, text)
+    }
+
+    /** You touched the screen somewhere else: he glances that way. Or doesn't. */
+    fun glance(dx: Float, dy: Float): Scene? {
+        if (state.asleep || rnd.nextFloat() < 0.25f) return null
+        val clip = if (kotlin.math.abs(dx) > kotlin.math.abs(dy)) (if (dx < 0) "glance_left" else "glance_right")
+        else (if (dy < 0) "glance_up" else "glance_down")
+        return Scene("glance", listOf(b(clip, 3), b("blink"), b("still", 2)))
     }
 }

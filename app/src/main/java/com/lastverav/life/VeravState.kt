@@ -27,6 +27,15 @@ class VeravState private constructor(private val p: SharedPreferences) {
         get() = p.getLong("lastMessageAt", 0L)
         set(v) = p.edit().putLong("lastMessageAt", v).apply()
 
+    /** Taps in quick succession: 1st, 2nd ("what. again."), 3rd... */
+    var pokeStreak: Int
+        get() = p.getInt("pokeStreak", 0)
+        set(v) = p.edit().putInt("pokeStreak", v).apply()
+
+    var lastPokeAt: Long
+        get() = p.getLong("lastPokeAt", 0L)
+        set(v) = p.edit().putLong("lastPokeAt", v).apply()
+
     private var lastAgedAt: Long
         get() = p.getLong("lastAgedAt", 0L)
         set(v) = p.edit().putLong("lastAgedAt", v).apply()

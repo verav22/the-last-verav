@@ -4,6 +4,7 @@ import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
@@ -46,10 +47,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lastverav.anim.STEP_MS
 import com.lastverav.life.Brain
+import com.lastverav.life.PhoneEvent
 import com.lastverav.life.Reaction
 import com.lastverav.life.VeravState
 import com.lastverav.player.FrameCache
 import com.lastverav.player.LivePlayer
+import com.lastverav.player.PhoneMotion
 import com.lastverav.player.Wanderer
 import com.lastverav.wallpaper.VeravWallpaper
 import com.lastverav.widget.VeravWidget
@@ -65,12 +68,17 @@ private val Paper = Color(0xFF121110)
 class MainActivity : ComponentActivity() {
 
     private val running = mutableStateOf(false)
+    private lateinit var player: LivePlayer
+    private lateinit var motion: PhoneMotion
+    private var screenArea = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val state = VeravState.of(this)
-        val player = LivePlayer(Brain(state))
+        player = LivePlayer(Brain(state))
+        motion = PhoneMotion(this) { e -> player.react(e, SystemClock.uptimeMillis()) }
+        screenArea = resources.configuration.screenWidthDp * resources.configuration.screenHeightDp
         val wanderer = Wanderer()
         player.onScene = { s -> wanderer.lazy = s.kind in setOf("sleeping", "doze", "void", "nothing", "window") }
         val frames = FrameCache(resources)
@@ -82,8 +90,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStart() { super.onStart(); running.value = true }
-    override fun onStop() { running.value = false; super.onStop() }
+    override fun onStart() { super.onStart(); running.value = true; motion.start() }
+    override fun onStop() { running.value = false; motion.stop(); super.onStop() }
+
+    /** Folding or unfolding the phone: he notices the room changing size. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val area = newConfig.screenWidthDp * newConfig.screenHeightDp
+        val now = SystemClock.uptimeMillis()
+        if (screenArea > 0 && area > screenArea * 1.4f) player.react(PhoneEvent.UNFOLDED, now)
+        else if (screenArea > 0 && area < screenArea / 1.4f) player.react(PhoneEvent.FOLDED, now)
+        screenArea = area
+    }
 
     @Composable
     private fun Settings(state: VeravState, modifier: Modifier) {
@@ -159,9 +177,11 @@ private fun Stage(player: LivePlayer, wanderer: Wanderer, frames: FrameCache, ru
                 detectTapGestures { p ->
                     val dx = p.x - wanderer.x * this.size.width
                     val dy = p.y - wanderer.y * this.size.height
+                    val t = SystemClock.uptimeMillis()
                     if (hypot(dx, dy) < min(this.size.width, this.size.height) * 0.72f * 0.36f) {
-                        val t = SystemClock.uptimeMillis()
                         if (player.poke(t) == Reaction.FLOAT_AWAY) wanderer.floatAway(t)
+                    } else {
+                        player.glance(dx, dy, t) // he looks where you touched
                     }
                 }
             },

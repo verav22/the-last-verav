@@ -3,13 +3,14 @@ package com.lastverav.player
 import com.lastverav.anim.STEP_MS
 import com.lastverav.anim.Scene
 import com.lastverav.life.Brain
+import com.lastverav.life.PhoneEvent
 import com.lastverav.life.Reaction
 
 /**
  * Plays his life continuously: scene after scene from the [Brain], one frame per 125 ms.
  * Used by the companion screen and the live wallpaper.
  */
-class LivePlayer(private val brain: Brain) {
+class LivePlayer(val brain: Brain) {
     private var steps = IntArray(0)
     private var startedAt = 0L
     var scene: Scene? = null
@@ -53,5 +54,13 @@ class LivePlayer(private val brain: Brain) {
         val (reaction, s) = brain.poke()
         if (s != null) play(s, now)
         return reaction
+    }
+
+    fun react(event: PhoneEvent, now: Long) = play(brain.react(event), now)
+
+    /** Tap away from him: he may glance toward it. Not while reacting to something bigger. */
+    fun glance(dx: Float, dy: Float, now: Long) {
+        if (scene?.kind in setOf("flipped", "shaken", "away")) return
+        brain.glance(dx, dy)?.let { play(it, now) }
     }
 }

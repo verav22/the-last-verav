@@ -23,6 +23,10 @@ class Wanderer(private val rnd: Random = Random.Default) {
     /** World x of the left edge of what is on screen right now. */
     var viewLeft = 0f
 
+    /** Something interesting in the world (the window). He drifts over to it often. */
+    var attractX: Float? = null
+    var attractY = 0.3f
+
     /** Asleep / staring / doing nothing: he barely moves. */
     var lazy = false
 
@@ -59,6 +63,14 @@ class Wanderer(private val rnd: Random = Random.Default) {
 
     private fun pickTarget(now: Long, nearYou: Boolean = world <= 1f || rnd.nextFloat() < 0.4f) {
         val m = 0.15f
+        val a = attractX
+        if (a != null && rnd.nextFloat() < 0.55f) {
+            // hang around beside the window, a little below it, so he looks up and out
+            tx = a + if (rnd.nextBoolean()) 0.3f else -0.3f
+            ty = (attractY + 0.25f).coerceIn(0.3f, 0.8f)
+            nextMoveAt = now + rnd.nextLong(15_000, 35_000)
+            return
+        }
         tx = if (nearYou) viewLeft + m + rnd.nextFloat() * (1f - 2 * m)
         else m + rnd.nextFloat() * (world - 2 * m)
         ty = if (lazy) 0.6f + rnd.nextFloat() * 0.15f else 0.18f + rnd.nextFloat() * 0.62f

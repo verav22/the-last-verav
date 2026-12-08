@@ -37,7 +37,7 @@ object Thoughts {
 
     private val poked = listOf(
         "please don't.", "what.", "i was busy doing nothing.", "yes. hello. why.",
-        "stop.", "i felt that.", "leave me in peace. or pieces.", "hm.",
+        "stop.", "i felt that.", "what.", "yes?", "leave me in peace. or pieces.", "hm.",
     )
 
     /** "Mildly okay" mood. Still not happy. */
@@ -54,6 +54,17 @@ object Thoughts {
         "existence is a lot. but less today.",
     )
     private val okayPoked = listOf("oh. it's you. hi.", "hm. hello.", "that was almost nice.", "yes, i see you.", "i'm floating. thanks for asking.")
+
+    private val again = listOf("what. again.", "what. again.", "what again.", "again?", "yes. still me. what.")
+    fun again(rnd: Random = Random) = again.random(rnd)
+
+    val reactions = mapOf(
+        "flipped" to listOf("put me down.", "why would you do that.", "this is not how floating works.", "the ceiling is the floor now. great."),
+        "unflipped" to listOf("never do that again.", "i saw my whole existence. it was short.", "thank you. i hate it."),
+        "shaken" to listOf("stop.", "i'm not a snow globe.", "my insides are outsides now.", "what was that for."),
+        "unfolded" to listOf("oh. more room.", "the world got bigger. i didn't.", "too much space. i'll fill it with nothing."),
+        "folded" to listOf("it's getting smaller in here.", "cozy. unfortunately.", "hey. i was using that."),
+    )
 
     fun forScene(kind: String, rnd: Random = Random, okayMood: Boolean = false): String {
         if (okayMood && rnd.nextFloat() < 0.55f) return okay.random(rnd)

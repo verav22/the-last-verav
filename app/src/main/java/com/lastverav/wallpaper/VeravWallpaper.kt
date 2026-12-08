@@ -17,10 +17,12 @@ import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import com.lastverav.anim.STEP_MS
 import com.lastverav.life.Brain
+import com.lastverav.life.PhoneEvent
 import com.lastverav.life.Reaction
 import com.lastverav.life.VeravState
 import com.lastverav.player.FrameCache
 import com.lastverav.player.LivePlayer
+import com.lastverav.player.PhoneMotion
 import com.lastverav.player.Wanderer
 import kotlin.math.hypot
 import kotlin.math.min
@@ -39,6 +41,11 @@ class VeravWallpaper : WallpaperService() {
         private val frames = FrameCache(resources, 20 * 1024 * 1024)
         private val player = LivePlayer(Brain(VeravState.of(this@VeravWallpaper)))
         private val wanderer = Wanderer()
+        private val rainWindow = RainWindow(resources)
+        private val motion = PhoneMotion(this@VeravWallpaper) { e ->
+            player.react(e, SystemClock.uptimeMillis())
+            drawFrame()
+        }
         private val tick = Runnable { drawFrame() }
 
         private var visible = false
@@ -70,11 +77,25 @@ class VeravWallpaper : WallpaperService() {
 
         override fun onVisibilityChanged(v: Boolean) {
             visible = v
-            if (v) { lastAt = SystemClock.uptimeMillis(); drawFrame() } else handler.removeCallbacks(tick)
+            if (v) {
+                lastAt = SystemClock.uptimeMillis()
+                motion.start()
+                drawFrame()
+            } else {
+                motion.stop()
+                handler.removeCallbacks(tick)
+            }
         }
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             // Fires on fold/unfold too: cover screen and inner screen just get a different size.
+            if (w > 0 && h > 0) {
+                val before = w.toFloat() * h
+                val after = width.toFloat() * height
+                val now = SystemClock.uptimeMillis()
+                if (after > before * 1.4f) player.react(PhoneEvent.UNFOLDED, now)
+                else if (after < before / 1.4f) player.react(PhoneEvent.FOLDED, now)
+            }
             w = width; h = height
             paper.color = Color.rgb(18, 17, 16)
             vignette.shader = RadialGradient(w / 2f, h * 0.45f, hypot(w.toFloat(), h.toFloat()) * 0.62f,
@@ -84,12 +105,14 @@ class VeravWallpaper : WallpaperService() {
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             visible = false
+            motion.stop()
             handler.removeCallbacks(tick)
             super.onSurfaceDestroyed(holder)
         }
 
         override fun onDestroy() {
             handler.removeCallbacks(tick)
+            motion.stop()
             frames.clear()
             super.onDestroy()
         }
@@ -113,9 +136,11 @@ class VeravWallpaper : WallpaperService() {
             if (action == WallpaperManager.COMMAND_TAP) {
                 val cx = wanderer.screenX * w
                 val cy = wanderer.y * h
+                val now = SystemClock.uptimeMillis()
                 if (hypot(x - cx, y - cy) < spriteSize() * 0.38f) {
-                    val now = SystemClock.uptimeMillis()
                     if (player.poke(now) == Reaction.FLOAT_AWAY) wanderer.floatAway(now)
+                } else if (cx > -spriteSize() * 0.3f && cx < w + spriteSize() * 0.3f) {
+                    player.glance(x - cx, y - cy, now) // he looks where you touched
                 }
             }
             return null
@@ -127,6 +152,16 @@ class VeravWallpaper : WallpaperService() {
             val now = SystemClock.uptimeMillis()
             val dt = ((now - lastAt).coerceIn(0, 250)) / 1000f
             lastAt = now
+            rainWindow.update(now, dt, wanderer.world)
+            if (rainWindow.present) {
+                wanderer.attractX = rainWindow.worldX
+                wanderer.attractY = rainWindow.y
+                val d = rainWindow.worldX - wanderer.x
+                player.brain.windowSide = if (kotlin.math.abs(d) < 0.7f) (if (d > 0) 1 else -1) else 0
+            } else {
+                wanderer.attractX = null
+                player.brain.windowSide = 0
+            }
             val frameId = player.frame(now)
             wanderer.update(dt, now)
 
@@ -134,6 +169,7 @@ class VeravWallpaper : WallpaperService() {
             val canvas: Canvas = try { holder.lockHardwareCanvas() } catch (e: Exception) { null } ?: return
             try {
                 canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paper)
+                rainWindow.draw(canvas, w, h, wanderer.viewLeft, now)
                 canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), vignette)
                 val size = spriteSize()
                 val cx = wanderer.screenX * w
@@ -150,7 +186,8 @@ class VeravWallpaper : WallpaperService() {
             } finally {
                 holder.unlockCanvasAndPost(canvas)
             }
-            handler.postDelayed(tick, STEP_MS)
+            // Rain on screen gets 15 fps so it falls smoothly; otherwise 8 fps.
+            handler.postDelayed(tick, if (rainWindow.onScreen(wanderer.viewLeft)) 66L else STEP_MS)
         }
     }
 }
