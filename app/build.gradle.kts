@@ -18,6 +18,18 @@ android {
         versionName = "1.1"
     }
 
+    // A fixed debug key, committed on purpose: GitHub's build servers would otherwise make a new
+    // random key for every build, and Android refuses to install an update signed differently.
+    // It only signs your personal sideloaded builds. Use a private key for anything you publish.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("verav-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
