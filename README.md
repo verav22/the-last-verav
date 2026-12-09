@@ -71,7 +71,12 @@ He catches the gist in English or Russian: hi, how are you, love you, I'm sad, j
 insults, smoking, music, rain… "Good night" or "good evening" puts the moon in his window
 (good night: he falls asleep); "good morning" brings a pale sun and he has his morning coffee;
 asking about the weather takes the moon/sun away and brings back the full storm.
-It always still rains, with lightning every few seconds. He also has coffee on his own most mornings.
+It always still rains, with lightning every few seconds.
+
+**Graffiti**: everything else you text him (not the greetings) he sprays on his wall in white:
+he floats over, shakes the can, and writes it letter by letter, with overspray and drips running
+down. It appears in the app right away and on the wallpaper (on the page you're looking at) when
+you go home. Tags stay a day; "wash the graffiti off his wall" in `···` cleans it. He also has coffee on his own most mornings.
 The window pops up in the app straight away and on the wallpaper when you go back home,
 where he answers you again. The moon or sun stays in his window for 10 hours.
 

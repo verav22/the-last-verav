@@ -14,6 +14,8 @@ class Scene(
     val kind: String,
     val beats: List<Beat>,
     val message: String? = null,
+    /** Say [message] this long after the scene starts (e.g. after he finishes spraying). */
+    val messageDelayMs: Long = 0L,
 ) {
     /**
      * Flattens the scene into one drawable id per 125 ms step. Clips drawn at 6 or 10 fps are

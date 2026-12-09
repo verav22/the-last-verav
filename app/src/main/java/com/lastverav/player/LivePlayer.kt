@@ -58,7 +58,7 @@ class LivePlayer(val brain: Brain) {
         steps = s.steps()
         clips = s.stepClips()
         startedAt = now
-        s.message?.let { say(it, now + 600) }
+        s.message?.let { say(it, now + 600 + s.messageDelayMs) }
         onScene?.invoke(s)
     }
 

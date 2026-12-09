@@ -44,6 +44,7 @@ function pose(over = {}) {
     zzz: 0, zT: 0, sway: 0,
     mouth: 0, mouthOpen: 0, hide: 0, window: 0, notes: 0, nT: 0, ring: 0,
     mug: 0, mugLift: 0, steam: 0, sT: 0,
+    can: 0, canY: 0, canAng: 0, spray: 0, spT: 0,
   }, over);
 }
 
@@ -386,6 +387,61 @@ function drawSteam(ctx, r, x, y, P, J) {
   }
 }
 
+// ---------- spray can (graffiti) ----------
+// Held out on his left side by the fur, nozzle pointing left at the wall.
+function canGeom(r, P) {
+  return { cx: -0.72 * r, cy: (0.2 + P.canY) * r, ang: ((-72 + P.canAng) * Math.PI) / 180, w: 0.27 * r, h: 0.54 * r };
+}
+
+function drawCan(ctx, r, P, S, J) {
+  const G = canGeom(r, P);
+  const w = G.w, h = G.h;
+  ctx.save();
+  ctx.translate(G.cx, G.cy);
+  ctx.rotate(G.ang);
+  // body
+  const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
+  g.addColorStop(0, '#26241f'); g.addColorStop(0.4, '#5d5a54'); g.addColorStop(0.65, '#45423d'); g.addColorStop(1, '#1d1b18');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, w * 0.12); ctx.fill();
+  // white label band with a scribbled tag on it
+  ctx.fillStyle = '#e4e0d8';
+  ctx.fillRect(-w / 2, -h * 0.12, w, h * 0.26);
+  ctx.strokeStyle = 'rgba(30,28,26,0.75)'; ctx.lineWidth = w * 0.06; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-w * 0.3, h * 0.05);
+  ctx.bezierCurveTo(-w * 0.1, -h * 0.1, w * 0.05, h * 0.12, w * 0.3, -h * 0.04); ctx.stroke();
+  // shoulder, cap, nozzle
+  ctx.fillStyle = '#8d8981';
+  ctx.beginPath(); ctx.ellipse(0, -h / 2, w / 2, w * 0.2, 0, Math.PI, TAU); ctx.fill();
+  ctx.fillStyle = '#f0ede6';
+  ctx.fillRect(-w * 0.14, -h / 2 - w * 0.36, w * 0.28, w * 0.26);
+  ctx.fillStyle = '#121110';
+  ctx.beginPath(); ctx.arc(0, -h / 2 - w * 0.26, w * 0.05, 0, TAU); ctx.fill();
+  // charcoal outline and a few hatch marks
+  ctx.strokeStyle = 'rgba(12,11,10,0.9)'; ctx.lineWidth = w * 0.05;
+  ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, w * 0.12); ctx.stroke();
+  for (let i = 0; i < 8; i++) {
+    const y = -h / 2 + S() * h;
+    stroke(ctx, `rgba(10,10,9,${0.2 + 0.2 * S()})`, w * 0.04, -w / 2, y, -w * 0.3, y + h * 0.03, -w * 0.15, y + h * 0.07);
+  }
+  ctx.restore();
+}
+
+function drawSprayMist(ctx, r, x, y, P, J) {
+  if (P.spray <= 0.02) return;
+  const R = rng(SEED + 900 + Math.floor(P.spT * 997));
+  // a cone of white mist puffing out to the left
+  for (let i = 0; i < 70; i++) {
+    const d = R() * r * 0.42, spread = (R() - 0.5) * d * 0.6;
+    const a = P.spray * (1 - d / (r * 0.45)) * (0.4 + R() * 0.6);
+    ctx.fillStyle = `rgba(240,238,232,${a})`;
+    ctx.beginPath(); ctx.arc(x - d, y + spread, r * (0.006 + R() * 0.014), 0, TAU); ctx.fill();
+  }
+  const g = ctx.createRadialGradient(x - r * 0.2, y, 0, x - r * 0.2, y, r * 0.22);
+  g.addColorStop(0, `rgba(235,233,228,${0.3 * P.spray})`); g.addColorStop(1, 'rgba(235,233,228,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x - r * 0.2, y, r * 0.22, 0, TAU); ctx.fill();
+}
+
 // ---------- cigarette ----------
 function cigGeom(r, P) {
   // Hangs down-right from where a mouth would be. A drag only lifts it a little: it never points up.
@@ -689,7 +745,15 @@ function renderFrame(canvas, P, boil) {
   drawMouth(ctx, r, P, J);
   if (P.cig > 0.02) drawCigarette(ctx, r, P, S, J);
   if (P.mug > 0.02) drawMug(ctx, r, P, S, J);
+  if (P.can > 0.02) drawCan(ctx, r, P, S, J);
   ctx.restore();
+
+  if (P.can > 0.02) {
+    const G = canGeom(r, P);
+    const nl = G.h / 2 + G.w * 0.26; // nozzle, along the can's axis
+    const [nx, ny] = toWorld(G.cx + Math.sin(G.ang) * nl, G.cy - Math.cos(G.ang) * nl, ox, oy, r, P);
+    drawSprayMist(ctx, r, nx, ny, P, J);
+  }
 
   if (P.mug > 0.02) {
     const G = mugGeom(r, P);
@@ -1153,6 +1217,19 @@ const CLIPS = {
       lidL: 0.4 + 0.57 * d, lidR: 0.43 + 0.55 * d, mouth: 0.3 + 0.5 * d, gLy: -0.1, gRy: -0.1,
       squash: 1 + 0.05 * win(t, 0, 0.15, 0.1, 0.1) - 0.06 * d, y: 0.03 * d, sway: TAU * t });
   } },
+
+  // graffiti: shake the can, then spray (he writes whatever you texted him)
+  spray_shake: { fps: 10, frames: 10, pose: (i, t) => pose({
+    can: 1, canY: 0.1 * Math.sin(TAU * t * 3), canAng: 12 * Math.sin(TAU * t * 3),
+    gLx: -0.6, gRx: -0.6, gLy: 0.15, gRy: 0.15, lidL: 0.4, lidR: 0.43, mouth: -0.2,
+    squash: 1 + 0.03 * Math.sin(TAU * t * 3), x: 0.02 * Math.sin(TAU * t * 3), sway: TAU * t }) },
+
+  spraying: { fps: 8, frames: 16, pose: (i, t) => pose({
+    can: 1, canY: 0.14 * Math.sin(TAU * t * 2), canAng: 6 * Math.sin(TAU * t * 2 + 1),
+    spray: 0.75 + 0.25 * Math.sin(TAU * t * 4), spT: i / 16,
+    gLx: -0.78, gRx: -0.78, gLy: 0.1 + 0.15 * Math.sin(TAU * t * 2), gRy: 0.1 + 0.15 * Math.sin(TAU * t * 2),
+    lidL: 0.33, lidR: 0.36, slantL: 0.2, slantR: 0.2, mouth: -0.3, mouthOpen: 0.15,
+    tilt: -5 + 2 * Math.sin(TAU * t * 2), x: -0.03, y: 0.03 * Math.sin(TAU * t * 2), sway: TAU * t }) },
 
   // headphones on: nodding to the beat, eyes closed, almost smiling
   vibing: { fps: 8, frames: 16, pose: (i, t) => {

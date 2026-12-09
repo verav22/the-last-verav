@@ -39,6 +39,13 @@ class Wanderer(private val rnd: Random = Random.Default) {
     private var awayUntil = 0L
     private var awaySide = 1f
 
+    /** Go to this spot and stay there a while (e.g. to spray something on the wall). */
+    fun visit(wx: Float, wy: Float, stayMs: Long, now: Long) {
+        awayUntil = 0L
+        tx = wx; ty = wy.coerceIn(0.15f, 0.85f)
+        nextMoveAt = now + stayMs
+    }
+
     /** His x on the current screen, as a fraction of its width (may be outside 0..1). */
     val screenX: Float get() = x - viewLeft
 

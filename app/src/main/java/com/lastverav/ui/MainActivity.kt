@@ -69,6 +69,7 @@ import com.lastverav.player.Headphones
 import com.lastverav.player.LivePlayer
 import com.lastverav.player.PhoneMotion
 import com.lastverav.player.Wanderer
+import com.lastverav.wallpaper.GraffitiLayer
 import com.lastverav.wallpaper.RainWindow
 import com.lastverav.wallpaper.VeravWallpaper
 import com.lastverav.widget.VeravWidget
@@ -87,6 +88,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var player: LivePlayer
     private lateinit var motion: PhoneMotion
     private lateinit var window: RainWindow
+    private lateinit var wanderer: Wanderer
+    private val appWall = GraffitiLayer(null) // the app's own wall: what you just texted, sprayed while you watch
     private var screenArea = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,14 +99,14 @@ class MainActivity : ComponentActivity() {
         player = LivePlayer(Brain(state))
         motion = PhoneMotion(this) { e -> player.react(e, SystemClock.uptimeMillis()) }
         screenArea = resources.configuration.screenWidthDp * resources.configuration.screenHeightDp
-        val wanderer = Wanderer()
+        wanderer = Wanderer()
         player.onScene = { s -> wanderer.lazy = s.kind in setOf("sleeping", "doze", "void", "nothing", "window") }
         val frames = FrameCache(resources)
         val headphones = Headphones(resources)
         window = RainWindow(resources).apply { auto = false }
         setContent {
             Box(Modifier.fillMaxSize().background(Paper)) {
-                Stage(player, wanderer, frames, headphones, window, { state.headphones }, { state.skyNow() }, running.value)
+                Stage(player, wanderer, frames, headphones, window, appWall, { state.headphones }, { state.skyNow() }, running.value)
                 Settings(state, Modifier.align(Alignment.BottomEnd))
                 ChatBar(state, Modifier.align(Alignment.BottomStart))
             }
@@ -132,6 +135,7 @@ class MainActivity : ComponentActivity() {
         var smoke by remember { mutableStateOf(state.smokiness) }
         var ashGone by remember { mutableStateOf(false) }
         var phones by remember { mutableStateOf(state.headphones) }
+        var wallClean by remember { mutableStateOf(false) }
         Column(
             modifier.navigationBarsPadding().padding(20.dp).widthIn(max = 320.dp),
             horizontalAlignment = Alignment.End,
@@ -156,6 +160,9 @@ class MainActivity : ComponentActivity() {
                 Option(if (ashGone) "ashes cleaned. he'll make more." else "clean up his ashes") {
                     state.ash = ""; state.ashClearedAt = System.currentTimeMillis(); ashGone = true
                 }
+                Option(if (wallClean) "wall washed. he'll be back with the can." else "wash the graffiti off his wall") {
+                    state.graffiti = ""; appWall.clear(); wallClean = true
+                }
                 Option("put him on the home screen") { pinWidget() }
                 Option("let him roam the wallpaper") { setWallpaper() }
             }
@@ -164,7 +171,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Text him. He answers; good night / good morning put the moon / the sun in his window. */
+    private var wallN = 0L
+    private val wall0 = System.currentTimeMillis()
+
+    /** Text him. He answers and sprays it on the wall; good night / good morning put the moon / the sun in his window. */
     @Composable
     private fun ChatBar(state: VeravState, modifier: Modifier) {
         var text by remember { mutableStateOf("") }
@@ -177,6 +187,10 @@ class MainActivity : ComponentActivity() {
             val now = SystemClock.uptimeMillis()
             val sky = Replies.windowFor(Replies.topicOf(t))
             if (sky != null) { state.sky = sky; state.skyAt = wall; window.showNow(0f, now) }
+            if (Replies.writes(Replies.topicOf(t))) {
+                appWall.add(wall0 + wallN++, t, 0.5f, 0.2f)
+                wanderer.visit(0.62f, 0.55f, 20_000L, now)
+            }
             state.lastText = t
             state.textedAt = wall // the wallpaper picks this up when you go back home
             player.hear(t, now)
@@ -228,7 +242,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Stage(
     player: LivePlayer, wanderer: Wanderer, frames: FrameCache,
-    headphones: Headphones, window: RainWindow, wantHeadphones: () -> Boolean, sky: () -> Int, running: Boolean,
+    headphones: Headphones, window: RainWindow, graffiti: GraffitiLayer, wantHeadphones: () -> Boolean, sky: () -> Int, running: Boolean,
 ) {
     var now by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
     LaunchedEffect(running) {
@@ -273,6 +287,7 @@ private fun Stage(
             drawIntoCanvas {
                 window.folded = this.size.height > this.size.width * 1.35f
                 window.draw(it.nativeCanvas, this.size.width.toInt(), this.size.height.toInt(), 0f, now)
+                graffiti.draw(it.nativeCanvas, this.size.width.toInt(), this.size.height.toInt(), 0f, System.currentTimeMillis())
             }
             val bmp = frames[frame].asImageBitmap()
             drawImage(bmp, dstOffset = IntOffset((cx - size / 2).toInt(), (cy - size / 2).toInt()),

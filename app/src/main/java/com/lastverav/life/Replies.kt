@@ -63,6 +63,17 @@ object Replies {
         else -> null
     }
 
+    /** He sprays everything you text him on the wall, except the greetings. */
+    fun writes(topic: Topic): Boolean = topic != Topic.GOOD_MORNING && topic != Topic.GOOD_EVENING && topic != Topic.GOOD_NIGHT
+
+    /** Sometimes what he says after spraying it. */
+    val afterSpraying = listOf(
+        "there. now it's art.", "signed it. it's on the wall now. forever. or a day.", "the wall agrees with you.",
+        "i'd put my name on it but i can't spell verav.", "vandalism is just writing with feelings.",
+        "the landlord's going to love this. i don't have a landlord.", "done. don't lick it, it's wet.",
+        "it's not graffiti if you mean it.", "now the wall knows too.",
+    )
+
     private val lines: Map<Topic, List<String>> = mapOf(
         Topic.GOOD_NIGHT to listOf(
             "night. i put the moon in the window for you.",

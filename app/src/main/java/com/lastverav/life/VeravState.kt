@@ -93,6 +93,11 @@ class VeravState private constructor(private val p: SharedPreferences) {
     /** The moon or sun stays in the window for 10 hours after you said good night / good morning. */
     fun skyNow(now: Long = System.currentTimeMillis()): Int = if (now - skyAt < 10 * 3600_000L) sky else 0
 
+    /** Graffiti on his wall, serialized by GraffitiLayer. */
+    var graffiti: String
+        get() = p.getString("graffiti", "") ?: ""
+        set(v) = p.edit().putString("graffiti", v).apply()
+
     /** Ash piles and butts left on the wallpaper, serialized by AshLayer. */
     var ash: String
         get() = p.getString("ash", "") ?: ""
