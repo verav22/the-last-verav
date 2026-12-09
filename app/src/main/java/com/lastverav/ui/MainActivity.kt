@@ -64,7 +64,6 @@ import com.lastverav.life.PhoneEvent
 import com.lastverav.life.Reaction
 import com.lastverav.life.VeravState
 import com.lastverav.life.Replies
-import com.lastverav.life.Sky
 import com.lastverav.player.FrameCache
 import com.lastverav.player.Headphones
 import com.lastverav.player.LivePlayer
@@ -176,8 +175,8 @@ class MainActivity : ComponentActivity() {
             if (t.isEmpty()) return
             val wall = System.currentTimeMillis()
             val now = SystemClock.uptimeMillis()
-            val sky = Replies.skyFor(Replies.topicOf(t))
-            if (sky != Sky.NONE) { state.sky = sky; state.skyAt = wall; window.showNow(0f, now) }
+            val sky = Replies.windowFor(Replies.topicOf(t))
+            if (sky != null) { state.sky = sky; state.skyAt = wall; window.showNow(0f, now) }
             state.lastText = t
             state.textedAt = wall // the wallpaper picks this up when you go back home
             player.hear(t, now)

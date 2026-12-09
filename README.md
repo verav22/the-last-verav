@@ -68,8 +68,10 @@ the music in his headphones, the night, his cigarette, his dreams.
 
 **Texting him** (app, bottom left): type anything and he answers out loud and acts on it.
 He catches the gist in English or Russian: hi, how are you, love you, I'm sad, jokes, questions,
-insults, smoking, music, rain… "Good night" puts the moon in his window and he falls asleep;
-"good morning" brings a pale sun. It always still rains, with lightning every few seconds.
+insults, smoking, music, rain… "Good night" or "good evening" puts the moon in his window
+(good night: he falls asleep); "good morning" brings a pale sun and he has his morning coffee;
+asking about the weather takes the moon/sun away and brings back the full storm.
+It always still rains, with lightning every few seconds. He also has coffee on his own most mornings.
 The window pops up in the app straight away and on the wallpaper when you go back home,
 where he answers you again. The moon or sun stays in his window for 10 hours.
 

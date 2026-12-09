@@ -51,6 +51,7 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
         "eye_roll" -> listOf(b("idle", 4), b("eye_roll"), b("still", 10), b("blink"))
         "upside" -> listOf(b("idle", 2), b("upside_down", r(1, 2)), b("still", 6))
         // a whole cigarette: he holds it, drags, exhales, blows a ring, keeps it going
+        "coffee" -> listOf(b("still", 2)) + coffee()
         "smoke" -> buildList {
             // a proper, slow cigarette: 5-7 long drags, each one breathed out in a big cloud
             add(b("still", 2)); add(b("smoke_hold", 2))
@@ -95,6 +96,7 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
             "window" to 1.5f * (if (windowSide != 0) 5f else 1f),
             "eye_roll" to 1.3f,
             "upside" to 1.2f * (0.5f + e),
+            "coffee" to if (hour in 6..11) 3f else 0f, // morning coffee
             "smoke" to (1.5f + (if (evening || night) 1.2f else 0f)) * SMOKE_FACTOR[state.smokiness],
             "weird" to 1.8f * (0.4f + e),
             "bored" to 2f,
@@ -248,8 +250,9 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
             Topic.GOOD_MORNING -> {
                 state.asleep = false
                 (if (wasAsleep) listOf(b("sleep", 2), b("wake_up")) else emptyList()) +
-                    listOf(b("look_at_user", 4), b("blink"), b("idle", 4), b("look_around"), b("idle", 4))
+                    listOf(b("look_at_user", 3), b("blink")) + coffee()
             }
+            Topic.GOOD_EVENING -> wake + listOf(b("look_at_user", 4), b("blink"), b("window", 6), b("content_sigh"), b("still", 4))
             Topic.LOVE, Topic.MISS_YOU -> wake + listOf(b("funny_startled"), b("look_at_user_ok", 6), b("content_sigh"), b("still_ok", 6))
             Topic.MEAN -> wake + listOf(b("unimpressed", 3), b("eye_roll"), b("annoyed", 3), b("bored", 4))
             Topic.JOKE -> wake + listOf(b("look_at_user", 3), b(funny.random(rnd), 3), b("idle", 4))
@@ -264,6 +267,13 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
         state.lastMessageAt = now
         state.lastScene = "texted"
         return Scene("texted", beats, reply)
+    }
+
+    /** Morning coffee: a few slow sips, an "ahh", steam. */
+    private fun coffee(): List<Beat> = buildList {
+        add(b("coffee_hold", 2))
+        repeat(r(3, 4)) { add(b("coffee_sip")); add(if (rnd.nextBoolean()) b("coffee_ahh") else b("coffee_hold", r(1, 2))) }
+        add(b("coffee_hold", 2)); add(b("idle", 2))
     }
 
     // ---------------------------------------------------------------- talking

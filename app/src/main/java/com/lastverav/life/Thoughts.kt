@@ -124,6 +124,14 @@ object Thoughts {
         "everything's a bit softer with music on.",
     )
 
+    val coffee = listOf(
+        "coffee: the only reason mornings are legal.",
+        "this cup and i have an understanding.",
+        "first sip. i can see colours again. mostly grey.",
+        "black. like my fur. like my soul. like my coffee.",
+        "i'm not awake. the coffee is awake. i'm just holding it.",
+    )
+
     private val rain = listOf(
         "rain is just the sky taking a long breath out.",
         "every drop is going somewhere. i'm going nowhere. it's fine.",
@@ -162,6 +170,7 @@ object Thoughts {
         "void" to listOf("the void is very relaxing.", "i stared into the abyss. it was busy.", "nothing is happening and i'm part of it."),
         "window" to rain,
         "smoke" to smoke,
+        "coffee" to coffee,
         "upside" to listOf("this didn't help either.", "same problems. different angle."),
         "bored" to listOf("thrilling.", "i'm unimpressed. by everything.", "is this it."),
         "watching_you" to toYou,

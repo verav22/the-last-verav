@@ -49,7 +49,10 @@ class VeravWallpaper : WallpaperService() {
         private val wanderer = Wanderer()
         private val rainWindow = RainWindow(resources)
         private val state = VeravState.of(this@VeravWallpaper)
-        private var seenTextAt = state.textedAt
+        // 0 = not seen yet: Samsung often recreates the wallpaper while you're in the app,
+        // so a fresh engine still picks up what you texted in the last few minutes.
+        private var seenTextAt = 0L
+        private var seenSkyAt = 0L
         private val ash = AshLayer(resources, state)
         private val headphones = Headphones(resources)
         private var lastClip = ""
@@ -200,12 +203,14 @@ class VeravWallpaper : WallpaperService() {
             lastAt = now
             // you texted him in the app: he answers here too, and "good night"/"good morning" bring the window
             rainWindow.sky = state.skyNow()
+            val wall = System.currentTimeMillis()
+            if (state.skyAt != seenSkyAt) { // good morning / good evening / the weather: the window comes to you
+                seenSkyAt = state.skyAt
+                if (wall - seenSkyAt < 60 * 60_000L) rainWindow.showNow(wanderer.viewLeft, now)
+            }
             if (state.textedAt != seenTextAt) {
                 seenTextAt = state.textedAt
-                if (System.currentTimeMillis() - seenTextAt < 30 * 60_000L) {
-                    if (Replies.skyFor(Replies.topicOf(state.lastText)) != 0) rainWindow.showNow(wanderer.viewLeft, now)
-                    player.hear(state.lastText, now)
-                }
+                if (wall - seenTextAt < 10 * 60_000L) player.hear(state.lastText, now)
             }
             rainWindow.update(now, dt, wanderer.world)
             if (rainWindow.present) {

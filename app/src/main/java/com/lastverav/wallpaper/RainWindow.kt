@@ -86,7 +86,7 @@ class RainWindow(res: Resources, private val rnd: Random = Random.Default) {
         if (now >= nextStrikeAt) {
             strikeAt = now
             strikeSeed = rnd.nextInt()
-            nextStrikeAt = now + rnd.nextLong(6_000L, 20_000L)
+            nextStrikeAt = now + if (sky == Sky.NONE) rnd.nextLong(3_500L, 11_000L) else rnd.nextLong(6_000L, 20_000L)
         }
         if (!auto && now >= nextChangeAt && target > 0f) { target = 0f; nextChangeAt = Long.MAX_VALUE }
         if (!auto) { fade(dtSec); return }
@@ -174,7 +174,7 @@ class RainWindow(res: Resources, private val rnd: Random = Random.Default) {
             // rain: slanted streaks falling at slightly different speeds
             val ph = pane.height()
             val r = Random(pi * 97 + 11)
-            for (i in 0 until 26) {
+            for (i in 0 until if (sky == Sky.NONE) 40 else 26) {
                 val x0 = r.nextFloat()
                 val speed = 0.9f + r.nextFloat() * 0.6f
                 val len = ph * (0.07f + r.nextFloat() * 0.09f)

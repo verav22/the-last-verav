@@ -4,7 +4,7 @@ import kotlin.random.Random
 
 /** What you texted him, roughly. He is not a chatbot; he just catches the gist. */
 enum class Topic {
-    GOOD_NIGHT, GOOD_MORNING, HELLO, HOW_ARE_YOU, LOVE, SAD, HAPPY, THANKS, SORRY,
+    GOOD_NIGHT, GOOD_EVENING, GOOD_MORNING, HELLO, HOW_ARE_YOU, LOVE, SAD, HAPPY, THANKS, SORRY,
     SMOKE, MUSIC, RAIN, JOKE, MEAN, MISS_YOU, BORED, WHO, QUESTION, ELSE,
 }
 
@@ -20,6 +20,7 @@ object Replies {
     private val keys: List<Pair<Topic, List<String>>> = listOf(
         Topic.GOOD_NIGHT to listOf("good night", "goodnight", "gn", "nighty", "night night", "sleep well", "sweet dreams",
             "going to sleep", "going to bed", "bedtime", "спокойной", "споки", "доброй ночи", "сладких снов", "иду спать", "спать"),
+        Topic.GOOD_EVENING to listOf("good evening", "evening", "goodevening", "добрый вечер", "вечер", "вечерочек"),
         Topic.GOOD_MORNING to listOf("good morning", "goodmorning", "gm", "morning", "rise and shine", "wake up", "woke up",
             "доброе утро", "утро", "утречко", "проснулся", "проснулась", "просыпайся"),
         Topic.MEAN to listOf("stupid", "idiot", "ugly", "hate you", "fuck you", "shut up", "dumb", "loser",
@@ -34,7 +35,7 @@ object Replies {
         Topic.SORRY to listOf("sorry", "my bad", "apolog", "прости", "извини", "сорри"),
         Topic.SMOKE to listOf("smok", "cigarette", "cig", "quit", "lung", "кури", "сигарет", "бросай", "брось"),
         Topic.MUSIC to listOf("music", "song", "listen", "headphone", "album", "музык", "песн", "слушаю", "наушник"),
-        Topic.RAIN to listOf("rain", "storm", "thunder", "lightning", "weather", "дожд", "гроза", "погода", "молни"),
+        Topic.RAIN to listOf("weather", "rain", "storm", "thunder", "lightning", "погод", "дожд", "гроза", "гроз", "молни", "ливень"),
         Topic.JOKE to listOf("joke", "funny", "laugh", "lol", "haha", "шутк", "смешн", "ахах", "хаха", "лол"),
         Topic.BORED to listOf("bored", "boring", "nothing to do", "скучно", "нечего делать"),
         Topic.HOW_ARE_YOU to listOf("how are you", "how r u", "how're you", "hru", "wyd", "what are you doing", "you ok", "u ok",
@@ -51,10 +52,15 @@ object Replies {
         return if (text.trim().endsWith("?")) Topic.QUESTION else Topic.ELSE
     }
 
-    fun skyFor(topic: Topic): Int = when (topic) {
-        Topic.GOOD_NIGHT -> Sky.MOON
+    /**
+     * What the text does to his window: the moon (good night / good evening), the sun (good morning),
+     * the storm back (asking about the weather), or null: the window doesn't change.
+     */
+    fun windowFor(topic: Topic): Int? = when (topic) {
+        Topic.GOOD_NIGHT, Topic.GOOD_EVENING -> Sky.MOON
         Topic.GOOD_MORNING -> Sky.SUN
-        else -> Sky.NONE
+        Topic.RAIN -> Sky.NONE
+        else -> null
     }
 
     private val lines: Map<Topic, List<String>> = mapOf(
@@ -66,12 +72,21 @@ object Replies {
             "go to sleep. the moon's out. i checked.",
             "good night. i'll be here. floating. as usual.",
         ),
+        Topic.GOOD_EVENING to listOf(
+            "evening. the moon's up. i put it in the window for you.",
+            "good evening. the best part of the day. it's almost over.",
+            "evening. moon's out, rain's on. perfect.",
+            "oh, evening already? i've been staring at the wall since noon.",
+            "good evening. i'm wearing my evening fur. same as the day fur.",
+        ),
         Topic.GOOD_MORNING to listOf(
             "morning. there's a sun in the window. it's still raining. balance.",
             "good morning. i made the sun come out. a little. don't tell anyone.",
             "oh. you're up. the sun is too. both of you are very bright.",
             "morning. i didn't sleep. but look, sun.",
             "good morning. coffee first. existential dread later.",
+            "morning. hold on. coffee. then i'll be a person. almost.",
+            "good morning. this coffee is the only thing keeping me in one piece.",
             "you woke up. that's already more than most things do today.",
         ),
         Topic.HELLO to listOf("hi.", "oh. it's you. hi.", "hey. i was doing nothing. you can join.",
@@ -98,7 +113,9 @@ object Replies {
             "you're right. after this one."),
         Topic.MUSIC to listOf("put something sad on. or happy. i'll make it sad.", "music is the only thing that understands me.",
             "i'd dance, but no legs. i'll nod.", "turn it up. the rain can be the drums."),
-        Topic.RAIN to listOf("it always rains here. i like it that way.", "the lightning is just the sky taking a photo of us.",
+        Topic.RAIN to listOf("the weather? look. storm. as usual.", "terrible. rain, thunder, the works. i love it.",
+            "the sky's having a bad day. i get it.", "weather report: wet. dramatic. a bit like me.",
+            "it always rains here. i like it that way.", "the lightning is just the sky taking a photo of us.",
             "rain is the sky being honest.", "count after the lightning. if you get to five, you're safe. probably."),
         Topic.JOKE to listOf("i'm the joke. look at me.", "why did the dust ball cross the room? the window was open.",
             "knock knock. nobody's there. that's the joke.", "ha. that's my laugh. it was a good one, believe me."),

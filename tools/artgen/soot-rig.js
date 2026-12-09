@@ -43,6 +43,7 @@ function pose(over = {}) {
     cig: 0, cigLift: 0, ember: 0, smoke: 0, smokeT: 0, exhale: 0,
     zzz: 0, zT: 0, sway: 0,
     mouth: 0, mouthOpen: 0, hide: 0, window: 0, notes: 0, nT: 0, ring: 0,
+    mug: 0, mugLift: 0, steam: 0, sT: 0,
   }, over);
 }
 
@@ -297,6 +298,91 @@ function drawMouth(ctx, r, P, J) {
     stroke(ctx, pass ? 'rgba(80,77,72,0.5)' : 'rgba(128,124,116,0.75)', r * (pass ? 0.006 : 0.009),
       mx - w + j(), my + P.mouth * -w * 0.25 + j(), mx + w * 0.1, my + P.mouth * w * 0.25 + j() + w * 0.08 * Math.sin(1 + pass),
       mx + w * 0.9 + j(), my - P.mouth * w * 0.3 + j() - w * 0.1);
+  }
+}
+
+// ---------- morning coffee ----------
+// A chunky, slightly wonky ceramic mug held by his fur, lower left. A sip lifts and tips it to his mouth.
+function mugGeom(r, P) {
+  const k = P.mugLift;
+  return { cx: lerp(-0.58 * r, -0.2 * r, k), cy: lerp(0.74 * r, 0.5 * r, k), ang: (lerp(-4, 32, k) * Math.PI) / 180,
+    w: 0.52 * r, h: 0.54 * r };
+}
+
+function drawMug(ctx, r, P, S, J) {
+  const G = mugGeom(r, P);
+  const w = G.w, h = G.h;
+  ctx.save();
+  ctx.translate(G.cx, G.cy);
+  ctx.rotate(G.ang);
+  ctx.globalAlpha = P.mug;
+  const R = rng(SEED + 333);
+  // handle (outer side)
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.ellipse(-w / 2 - w * 0.12, h * 0.02, w * 0.17, h * 0.24, 0, Math.PI * 0.5, Math.PI * 1.5);
+  ctx.strokeStyle = '#b9b2a6'; ctx.lineWidth = w * 0.1; ctx.stroke();
+  ctx.strokeStyle = 'rgba(20,19,18,0.8)'; ctx.lineWidth = w * 0.025; ctx.stroke();
+  // body: a little wider at the bottom, wobbly sides
+  const body = new Path2D();
+  const n = 8;
+  body.moveTo(-w / 2, -h / 2);
+  for (let i = 1; i <= n; i++) { const t = i / n; body.lineTo(-w / 2 - w * 0.04 * t + (R() - 0.5) * w * 0.02, -h / 2 + h * t); }
+  body.quadraticCurveTo(0, h / 2 + h * 0.06, w / 2 + w * 0.04, h / 2);
+  for (let i = n - 1; i >= 0; i--) { const t = i / n; body.lineTo(w / 2 + w * 0.04 * t + (R() - 0.5) * w * 0.02, -h / 2 + h * t); }
+  body.closePath();
+  const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
+  g.addColorStop(0, '#8f897f'); g.addColorStop(0.35, '#d4cdc0'); g.addColorStop(0.7, '#c4bdb0'); g.addColorStop(1, '#7c776e');
+  ctx.fillStyle = g; ctx.fill(body);
+  // charcoal hatching for shading, clipped to the mug
+  ctx.save(); ctx.clip(body);
+  for (let i = 0; i < 40; i++) {
+    const x = -w / 2 + R() * w * 0.45, y = -h / 2 + R() * h;
+    stroke(ctx, `rgba(30,28,26,${0.12 + R() * 0.18})`, w * 0.012, x, y, x + w * 0.05, y + h * 0.06, x + w * 0.1, y + h * 0.12);
+  }
+  for (let i = 0; i < 14; i++) {
+    const x = w * 0.2 + R() * w * 0.3, y = -h / 2 + R() * h;
+    stroke(ctx, `rgba(30,28,26,${0.1 + R() * 0.14})`, w * 0.01, x, y, x + w * 0.04, y + h * 0.05, x + w * 0.08, y + h * 0.1);
+  }
+  // a little chip and a doodled stripe
+  ctx.strokeStyle = 'rgba(40,38,35,0.45)'; ctx.lineWidth = w * 0.02;
+  ctx.beginPath(); ctx.moveTo(-w / 2, h * 0.08);
+  for (let i = 0; i <= 10; i++) ctx.lineTo(-w / 2 + (w * i) / 10, h * 0.08 + Math.sin(i * 1.7) * h * 0.02 + (J() - 0.5));
+  ctx.stroke();
+  ctx.restore();
+  // outline
+  ctx.strokeStyle = 'rgba(18,17,16,0.85)'; ctx.lineWidth = w * 0.03; ctx.stroke(body);
+  // rim and coffee
+  ctx.beginPath(); ctx.ellipse(0, -h / 2, w / 2, h * 0.09, 0, 0, TAU);
+  ctx.fillStyle = '#2a1d14'; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, -h / 2 + h * 0.01, w * 0.42, h * 0.06, 0, 0, TAU);
+  const cg = ctx.createRadialGradient(-w * 0.1, -h / 2, 0, 0, -h / 2, w * 0.42);
+  cg.addColorStop(0, '#5a3a22'); cg.addColorStop(1, '#2a1a10');
+  ctx.fillStyle = cg; ctx.fill();
+  ctx.strokeStyle = '#ddd6c9'; ctx.lineWidth = w * 0.035;
+  ctx.beginPath(); ctx.ellipse(0, -h / 2, w / 2, h * 0.09, 0, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = 'rgba(18,17,16,0.7)'; ctx.lineWidth = w * 0.012; ctx.stroke();
+  ctx.restore();
+}
+
+function drawSteam(ctx, r, x, y, P, J) {
+  const a0 = P.steam * (1 - 0.8 * P.mugLift);
+  if (a0 <= 0.02) return;
+  ctx.lineCap = 'round';
+  for (let k = 0; k < 3; k++) {
+    for (let seg = 0; seg < 3; seg++) {
+      const ph = (P.sT + seg / 3 + k * 0.13) % 1;
+      const bx = x + (k - 1) * r * 0.1 - ph * r * 0.35; // drifts out to the side, away from his eyes
+      const yy = y - ph * r * 0.45;
+      const a = a0 * Math.min(1, ph * 5) * (1 - ph) * 0.8;
+      const wv = Math.sin(ph * 9 + k * 2) * r * 0.05;
+      ctx.beginPath();
+      ctx.moveTo(bx + wv, yy);
+      ctx.bezierCurveTo(bx + wv + r * 0.05, yy - r * 0.05, bx - wv - r * 0.05, yy - r * 0.1, bx - wv * 0.5, yy - r * 0.16);
+      ctx.strokeStyle = `rgba(214,210,202,${a})`;
+      ctx.lineWidth = r * (0.012 + 0.012 * (1 - ph));
+      ctx.stroke();
+    }
   }
 }
 
@@ -602,7 +688,14 @@ function renderFrame(canvas, P, boil) {
     { lid: P.lidR, slant: P.slantR, gx: P.gRx, gy: P.gRy, pupil: P.pupilR, outerLeft: false, window: P.window }, S, J);
   drawMouth(ctx, r, P, J);
   if (P.cig > 0.02) drawCigarette(ctx, r, P, S, J);
+  if (P.mug > 0.02) drawMug(ctx, r, P, S, J);
   ctx.restore();
+
+  if (P.mug > 0.02) {
+    const G = mugGeom(r, P);
+    const [sx, sy] = toWorld(G.cx + Math.sin(G.ang) * G.h * 0.5, G.cy - Math.cos(G.ang) * G.h * 0.55, ox, oy, r, P);
+    drawSteam(ctx, r, sx, sy, P, J);
+  }
 
   if (P.cig > 0.02) {
     const G = cigGeom(r, P);
@@ -1039,6 +1132,26 @@ const CLIPS = {
     const d = win(t, 0.2, 0.6, 0.2, 0.3);
     return pose({ squash: 1 + 0.06 * win(t, 0, 0.2, 0.15, 0.15) - 0.08 * d, lidL: 0.3 + 0.67 * d, lidR: 0.33 + 0.65 * d,
       mouth: 0.4 + 0.4 * d, y: 0.04 * d, gLy: -0.1, gRy: -0.1, sway: TAU * t });
+  } },
+
+  // morning coffee
+  coffee_hold: { fps: 8, frames: 16, pose: (i, t) => pose({
+    mug: 1, mugLift: 0.04 + 0.03 * Math.sin(TAU * t), steam: 1, sT: t,
+    lidL: 0.55, lidR: 0.58, gLx: -0.4, gRx: -0.4, gLy: 0.45, gRy: 0.45,
+    y: 0.03 * Math.sin(TAU * t), tilt: -2 + 2 * Math.sin(TAU * t), sway: TAU * t }) },
+
+  coffee_sip: { fps: 8, frames: 16, pose: (i, t) => {
+    const k = win(t, 0.12, 0.62, 0.22, 0.22);
+    return pose({ mug: 1, mugLift: k, steam: 1, sT: t,
+      lidL: 0.55 + 0.43 * k, lidR: 0.58 + 0.4 * k, gLx: -0.4 * (1 - k), gRx: -0.4 * (1 - k), gLy: 0.45 * (1 - k), gRy: 0.45 * (1 - k),
+      squash: 1 + 0.04 * k, tilt: -5 * k, y: 0.02 * Math.sin(TAU * t), sway: TAU * t });
+  } },
+
+  coffee_ahh: { fps: 8, frames: 12, pose: (i, t) => {
+    const d = win(t, 0.15, 0.55, 0.15, 0.3);
+    return pose({ mug: 1, mugLift: 0.05, steam: 1, sT: t,
+      lidL: 0.4 + 0.57 * d, lidR: 0.43 + 0.55 * d, mouth: 0.3 + 0.5 * d, gLy: -0.1, gRy: -0.1,
+      squash: 1 + 0.05 * win(t, 0, 0.15, 0.1, 0.1) - 0.06 * d, y: 0.03 * d, sway: TAU * t });
   } },
 
   // headphones on: nodding to the beat, eyes closed, almost smiling
