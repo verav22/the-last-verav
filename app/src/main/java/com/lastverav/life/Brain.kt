@@ -236,10 +236,10 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
 
     // ---------------------------------------------------------------- texting
     /** You texted him from the app. He always answers (even on "never talks": you started it). */
-    fun respond(text: String, now: Long = System.currentTimeMillis()): Scene {
+    fun respond(text: String, now: Long = System.currentTimeMillis(), travelMs: Long = 0L): Scene {
         state.age(now)
         val topic = Replies.topicOf(text)
-        val reply = Replies.line(topic, rnd)
+        val reply = if (topic == Topic.DRAW) Replies.drawLine(text, rnd) else Replies.line(topic, rnd)
         val wasAsleep = state.asleep
         val wake = if (wasAsleep && topic != Topic.GOOD_NIGHT) listOf(b("wake_up")) else emptyList()
         val beats: List<Beat> = when (topic) {
@@ -268,11 +268,16 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
         state.lastScene = "texted"
         if (Replies.writes(topic)) {
             // he sprays it on the wall first (shake, spray for as long as the text takes), then answers
-            val sprayMs = com.lastverav.wallpaper.GraffitiLayer.Tag(0, text, 0f, 0f, 0f, 0, 0).duration
+            // first he floats over to the spot he picked, then shakes the can and sprays
+            val sprayMs = com.lastverav.wallpaper.GraffitiLayer.durationFor(Replies.graffitiFor(text))
             val loops = ((sprayMs + 1_999) / 2_000).toInt()
+            val idle = com.lastverav.anim.ClipLibrary["idle"].let { it.frames.size * 1000L / it.fps }
+            val go = ((travelMs + idle - 1) / idle).toInt()
+            val travel = if (go > 0) listOf(b("idle", go)) else emptyList()
             val spray = listOf(b("spray_shake", 2), b("spraying", loops), b("spray_toss"))
-            val words = if (rnd.nextFloat() < 0.4f) Replies.afterSpraying.random(rnd) else reply
-            return Scene("texted", wake + spray + beats.drop(wake.size), words, messageDelayMs = 2_500L + loops * 2_000L)
+            val words = if (topic != Topic.DRAW && rnd.nextFloat() < 0.4f) Replies.afterSpraying.random(rnd) else reply
+            return Scene("texted", wake + travel + spray + beats.drop(wake.size), words,
+                messageDelayMs = go * idle + 2_500L + loops * 2_000L)
         }
         return Scene("texted", beats, reply)
     }

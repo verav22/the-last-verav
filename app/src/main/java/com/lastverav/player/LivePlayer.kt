@@ -86,8 +86,8 @@ class LivePlayer(val brain: Brain) {
     fun react(event: PhoneEvent, now: Long) = play(brain.react(event), now)
 
     /** You texted him: he answers out loud and acts on it. */
-    fun hear(text: String, now: Long) {
-        play(brain.respond(text), now)
+    fun hear(text: String, now: Long, travelMs: Long = 0L) {
+        play(brain.respond(text, travelMs = travelMs), now)
         nextChatAt = now + 30_000L // he doesn't talk over his own answer
     }
 

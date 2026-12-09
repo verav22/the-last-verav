@@ -4,7 +4,7 @@ import kotlin.random.Random
 
 /** What you texted him, roughly. He is not a chatbot; he just catches the gist. */
 enum class Topic {
-    GOOD_NIGHT, GOOD_EVENING, GOOD_MORNING, HELLO, HOW_ARE_YOU, LOVE, SAD, HAPPY, THANKS, SORRY,
+    DRAW, GOOD_NIGHT, GOOD_EVENING, GOOD_MORNING, HELLO, HOW_ARE_YOU, LOVE, SAD, HAPPY, THANKS, SORRY,
     SMOKE, MUSIC, RAIN, JOKE, MEAN, MISS_YOU, BORED, WHO, QUESTION, ELSE,
 }
 
@@ -45,6 +45,7 @@ object Replies {
     )
 
     fun topicOf(text: String): Topic {
+        if (Doodles.isRequest(text)) return Topic.DRAW
         val t = " " + text.lowercase().replace(Regex("[^\\p{L}\\p{N}<❤' ]"), " ").replace(Regex("\\s+"), " ").trim() + " "
         for ((topic, words) in keys) {
             if (words.any { w -> if (w.length <= 3) t.contains(" $w ") else t.contains(w) }) return topic
@@ -65,6 +66,22 @@ object Replies {
 
     /** He sprays everything you text him on the wall, except the greetings. */
     fun writes(topic: Topic): Boolean = topic != Topic.GOOD_MORNING && topic != Topic.GOOD_EVENING && topic != Topic.GOOD_NIGHT
+
+    /** What goes on the wall for this text: a drawing if you asked for one he knows, else words. */
+    fun graffitiFor(text: String): String {
+        if (topicOf(text) != Topic.DRAW) return text
+        val d = Doodles.find(text) ?: return Doodles.subject(text)
+        return com.lastverav.wallpaper.GraffitiLayer.DOODLE + d.name
+    }
+
+    /** What he says about what he drew. */
+    fun drawLine(text: String, rnd: Random): String {
+        val d = Doodles.find(text)
+        if (d != null) return d.lines.random(rnd)
+        val what = Doodles.subject(text)
+        return listOf("i can't draw $what. i wrote it instead. same thing.", "$what. i wrote it. use your imagination.",
+            "that's a $what. trust me.", "i don't know how to draw that. the words will have to do.").random(rnd)
+    }
 
     /** Sometimes what he says after spraying it. */
     val afterSpraying = listOf(

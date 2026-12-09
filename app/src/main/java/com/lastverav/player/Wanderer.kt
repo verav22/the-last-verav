@@ -46,6 +46,17 @@ class Wanderer(private val rnd: Random = Random.Default) {
         nextMoveAt = now + stayMs
     }
 
+    companion object {
+        /** Roughly how long it takes him to float from one spot to another (he slows down as he arrives). */
+        fun travelMs(x0: Float, y0: Float, x1: Float, y1: Float): Long {
+            val d = kotlin.math.hypot(x1 - x0, y1 - y0)
+            if (d < 0.05f) return 0L
+            val cruise = maxOf(0f, d - 0.5f) / 0.16f
+            val settle = 3.6f * kotlin.math.ln(minOf(d, 0.5f) / 0.05f)
+            return ((cruise + settle) * 1000f).toLong().coerceAtMost(25_000L)
+        }
+    }
+
     /** His x on the current screen, as a fraction of its width (may be outside 0..1). */
     val screenX: Float get() = x - viewLeft
 

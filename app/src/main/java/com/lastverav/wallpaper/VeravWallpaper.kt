@@ -55,7 +55,7 @@ class VeravWallpaper : WallpaperService() {
         private var seenSkyAt = 0L
         private val ash = AshLayer(resources, state)
         private val headphones = Headphones(resources)
-        private val graffiti = GraffitiLayer(state)
+        private val graffiti = GraffitiLayer(resources, state)
         private var lastClip = ""
         private val minTextPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, resources.displayMetrics)
         private val motion = PhoneMotion(this@VeravWallpaper) { e ->
@@ -151,17 +151,22 @@ class VeravWallpaper : WallpaperService() {
         /** The cover screen is tall and narrow: size him by its width there so he isn't tiny. */
         // Cover screen is clearly portrait (about 1.6 : 1 on the Fold 8); the inner screen is almost square.
         private fun folded() = h > w * 1.35f
-        /** He sprays what you texted on the wall, on the page you're looking at, right next to where he is. */
-        private fun sprayTag(id: Long, text: String, now: Long) {
-            val probe = GraffitiLayer.Tag(id, text, 0f, 0f, 0f, 0L, 0)
-            val half = graffiti.halfWidth(probe, w, h)
-            val reach = spriteSize() / w * 0.42f // from his centre to the can's nozzle
-            val vl = wanderer.viewLeft
-            val y = 0.36f + kotlin.random.Random.nextFloat() * 0.04f
-            val wantRight = if (wanderer.screenX in 0.2f..1f) wanderer.x - reach else vl + 0.5f + half
-            val cx = (wantRight - half).coerceIn(vl + half + 0.04f, maxOf(vl + half + 0.04f, vl + 1f - reach * 2f - half))
-            graffiti.add(id, text, cx, y) ?: return
-            wanderer.visit(cx + half + reach, y + 0.02f, probe.duration + 6_000L, now)
+        /**
+         * He sprays what you texted somewhere on his walls, at a spot he picks himself. Returns how long
+         * he needs to float over there first (ms), so the brain can time the spraying.
+         */
+        private fun sprayTag(id: Long, text: String, now: Long): Long {
+            if (graffiti.has(id)) return 0L // the other screen (home / lock) already did it
+            val content = Replies.graffitiFor(text)
+            val (x, y) = graffiti.chooseSpot(content, wanderer.world, wanderer.viewLeft, w, h)
+            val (hw, _) = graffiti.extent(GraffitiLayer.Tag(0, content, 0f, 0f, 0f, 0L, 0), w, h)
+            val size = spriteSize()
+            val standX = x + hw + size / w * 0.36f // the can's nozzle points at the end of the tag
+            val standY = y - size / h * 0.06f
+            val travel = Wanderer.travelMs(wanderer.x, wanderer.y, standX, standY)
+            graffiti.add(id, content, x, y, startDelayMs = travel + 2_000L) ?: return 0L
+            wanderer.visit(standX, standY, travel + GraffitiLayer.durationFor(content) + 8_000L, now)
+            return travel
         }
 
         private fun spriteSize() = if (folded()) w * 0.5f else min(w, h) * 0.36f
@@ -229,8 +234,8 @@ class VeravWallpaper : WallpaperService() {
                 seenTextAt = state.textedAt
                 if (wall - seenTextAt < 10 * 60_000L) {
                     val text = state.lastText
-                    if (Replies.writes(Replies.topicOf(text))) sprayTag(seenTextAt, text, now)
-                    player.hear(text, now)
+                    val travel = if (Replies.writes(Replies.topicOf(text))) sprayTag(seenTextAt, text, now) else 0L
+                    player.hear(text, now, travel)
                 }
             }
             rainWindow.update(now, dt, wanderer.world)

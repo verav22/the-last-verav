@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var motion: PhoneMotion
     private lateinit var window: RainWindow
     private lateinit var wanderer: Wanderer
-    private val appWall = GraffitiLayer(null) // the app's own wall: what you just texted, sprayed while you watch
+    private val appWall by lazy { GraffitiLayer(resources, null) } // the app's own wall: what you just texted, sprayed while you watch
     private var screenArea = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -187,13 +187,24 @@ class MainActivity : ComponentActivity() {
             val now = SystemClock.uptimeMillis()
             val sky = Replies.windowFor(Replies.topicOf(t))
             if (sky != null) { state.sky = sky; state.skyAt = wall; window.showNow(0f, now) }
+            var travel = 0L
             if (Replies.writes(Replies.topicOf(t))) {
-                appWall.add(wall0 + wallN++, t, 0.5f, 0.2f)
-                wanderer.visit(0.62f, 0.55f, 20_000L, now)
+                // he picks a spot on the app's wall too, floats over and sprays it
+                val dm = resources.displayMetrics
+                val w = dm.widthPixels; val h = dm.heightPixels
+                val content = Replies.graffitiFor(t)
+                val (x, y) = appWall.chooseSpot(content, 1f, 0f, w, h)
+                val (hw, _) = appWall.extent(GraffitiLayer.Tag(0, content, 0f, 0f, 0f, 0L, 0), w, h)
+                val size = min(w, h) * 0.72f
+                val standX = (x + hw + size / w * 0.36f).coerceAtMost(0.85f)
+                val standY = y - size / h * 0.06f
+                travel = Wanderer.travelMs(wanderer.x, wanderer.y, standX, standY)
+                appWall.add(wall0 + wallN++, content, x, y, startDelayMs = travel + 2_000L)
+                wanderer.visit(standX, standY, travel + GraffitiLayer.durationFor(content) + 8_000L, now)
             }
             state.lastText = t
             state.textedAt = wall // the wallpaper picks this up when you go back home
-            player.hear(t, now)
+            player.hear(t, now, travel)
             sent = t
             text = ""
         }

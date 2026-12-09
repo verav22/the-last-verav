@@ -73,9 +73,14 @@ insults, smoking, music, rain… "Good night" or "good evening" puts the moon in
 asking about the weather takes the moon/sun away and brings back the full storm.
 It always still rains, with lightning every few seconds.
 
-**Graffiti**: everything else you text him (not the greetings) he sprays on his wall in white:
-he floats over, shakes the can, and writes it letter by letter, with overspray and drips running
-down. It appears in the app right away and on the wallpaper (on the page you're looking at) when
+**Graffiti**: everything else you text him (not the greetings) he sprays on his walls in a
+dusty off-white, in a graffiti tag hand (Sedgwick Ave Display, SIL OFL, see `licenses/`). He picks
+the spot himself (anywhere on his walls, often the page you're on, away from his other work),
+floats over, shakes the can and sprays it letter by letter, with spray grain, overspray and drips
+running down. Ask him to draw something ("draw a christian cross", "нарисуй сердце") and he
+sprays a picture: cross, heart, star, smiley, sun, moon, flower, house, cat, skull, crown,
+lightning, arrow, peace sign, music note, cigarette, eye, tree, fish, ghost, cloud, anarchy,
+himself. Anything he can't draw, he writes instead. It appears in the app right away and on the wallpaper (on the page you're looking at) when
 you go home. When he's done he throws the empty can over his shoulder onto the floor.
 Tags stay on the wall until you pick "make him clean the graffiti off the wall" in `···`;
 empty cans stay until "clean up his ashes, butts and spray cans". He also has coffee on his own most mornings.
