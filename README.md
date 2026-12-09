@@ -74,7 +74,9 @@ asking about the weather takes the moon/sun away and brings back the full storm.
 It always still rains, with lightning every few seconds.
 
 **Graffiti**: everything else you text him (not the greetings) he sprays on his walls in a
-dusty off-white, in a graffiti tag hand (Sedgwick Ave Display, SIL OFL, see `licenses/`). He picks
+style of a real writer: bouncy throw-up letters (Knewave, SIL OFL) with a background cloud,
+3D block, black outline, fading off-white fill, shine, sparkles, an arrow and his signature
+(Sedgwick Ave Display, SIL OFL; licences in `licenses/`). He picks
 the spot himself (anywhere on his walls, often the page you're on, away from his other work),
 floats over, shakes the can and sprays it letter by letter, with spray grain, overspray and drips
 running down. Ask him to draw something ("draw a christian cross", "нарисуй сердце") and he

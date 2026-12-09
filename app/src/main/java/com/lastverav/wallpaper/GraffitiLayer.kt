@@ -1,9 +1,7 @@
 package com.lastverav.wallpaper
 
 import android.content.res.Resources
-import android.graphics.Bitmap
-import android.graphics.BitmapShader
-import android.graphics.BlurMaskFilter
+import android.graphics.LinearGradient
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -20,9 +18,9 @@ import kotlin.math.min
 import kotlin.random.Random
 
 /**
- * Spray paint on the walls of his room: whatever you texted him in a graffiti tag hand, or a
- * drawing when you ask for one ("draw a cross"). Sprayed bit by bit while he holds the can, in a
- * dusty off-white with a grainy spray texture, overspray and drips. He picks the spot himself,
+ * Spray paint on the walls of his room, done like a pro: whatever you texted him as a piece
+ * (bouncy throw-up letters, background cloud, 3D block, black outline, fading fill, shine,
+ * sparkles, an arrow, his signature, drips), or a drawing when you ask for one ("draw a cross"). He picks the spot himself,
  * anywhere on his walls (all the home-screen pages), away from what's already there.
  * Everything stays until you have him clean the wall. Saved in prefs (when [state] is given)
  * so the home and lock screen share them.
@@ -39,29 +37,56 @@ class GraffitiLayer(res: Resources, private val state: VeravState?) {
     private var lastSaved: String? = null
     private var washAt = 0L // he's scrubbing the wall: everything fades out
 
-    private val font: Typeface = runCatching { res.getFont(R.font.tag) }.getOrDefault(Typeface.create("casual", Typeface.BOLD))
-    private val paintColor = Color.rgb(206, 202, 194) // dusty off-white, not glaring
+    /** Knewave for the pieces (bouncy, brushy throw-up letters), Sedgwick Ave Display for his signature. */
+    private val pieceFont: Typeface = runCatching { res.getFont(R.font.piece) }.getOrDefault(Typeface.DEFAULT_BOLD)
+    private val tagFont: Typeface = runCatching { res.getFont(R.font.tag) }.getOrDefault(Typeface.DEFAULT)
 
-    /** Spray grain: speckled alpha so the paint looks sprayed onto a rough wall, not printed. */
-    private val grain: Bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply {
-        val r = Random(7)
-        val px = IntArray(96 * 96) {
-            val a = if (r.nextFloat() < 0.08f) 60 + r.nextInt(80) else 170 + r.nextInt(85)
-            Color.argb(a, 206, 202, 194)
-        }
-        setPixels(px, 0, 96, 0, 0, 96, 96)
+    private val cloud = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = pieceFont; style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND
+        color = Color.rgb(56, 54, 49)
     }
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = font; color = paintColor
-        shader = BitmapShader(grain, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
-        strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    private val block = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = pieceFont; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
+    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = pieceFont; style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND
+        color = Color.rgb(13, 12, 11)
     }
-    private val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = font; color = paintColor; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = pieceFont; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
+    private val shine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = pieceFont; color = Color.WHITE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND
     }
-    private val drip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = paintColor; strokeCap = Paint.Cap.ROUND }
-    private val dust = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = paintColor }
+    private val sig = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tagFont; color = Color.rgb(224, 220, 212) }
+    private val drip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(222, 217, 207); strokeCap = Paint.Cap.ROUND }
+    private val dust = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(230, 226, 218) }
+    private val star = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val path = Path()
+    private var gradSize = -1f
+
+    /** Light at the top, greyer at the bottom, like a real fill fade. In each letter's own coordinates. */
+    private fun fillShader(s: Float) {
+        if (s == gradSize) return
+        gradSize = s
+        fill.shader = LinearGradient(0f, -s * 0.75f, 0f, s * 0.1f,
+            intArrayOf(Color.rgb(244, 240, 232), Color.rgb(223, 218, 208), Color.rgb(168, 163, 153)), floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP)
+    }
+
+    private class Glyph(val ch: String, val x: Float, val dy: Float, val rot: Float, val sc: Float, val adv: Float)
+
+    /** Bouncy letters: each one hops, tilts and grows a little, overlapping its neighbour. */
+    private fun layout(line: String, s: Float, seed: Int): Pair<List<Glyph>, Float> {
+        fill.textSize = s
+        val r = Random(seed)
+        var x = 0f
+        val out = ArrayList<Glyph>(line.length)
+        for (c in line) {
+            val ch = c.toString()
+            val adv = fill.measureText(ch)
+            val sc = 0.9f + r.nextFloat() * 0.22f
+            out.add(Glyph(ch, x, (r.nextFloat() - 0.5f) * s * 0.22f, (r.nextFloat() - 0.5f) * 16f, sc, adv))
+            x += adv * 0.9f * sc
+        }
+        return out to x
+    }
 
     // ------------------------------------------------------------------ storage
     fun sync() {
@@ -115,12 +140,12 @@ class GraffitiLayer(res: Resources, private val state: VeravState?) {
     fun spraying(wall: Long = System.currentTimeMillis()) = tags.any { wall - it.born in -3_000L until it.duration }
 
     // ------------------------------------------------------------------ where
-    /** Half width and half height of a tag on this screen, as fractions of screen width / height. */
+    /** Half width and half height of a piece on this screen, as fractions of screen width / height. */
     fun extent(t: Tag, w: Int, h: Int): Pair<Float, Float> {
-        if (t.doodle != null) { val s = doodleSize(w, h); return s / 2f / w to s / 2f / h }
+        if (t.doodle != null) { val s = doodleSize(w, h); return s * 0.6f / w to s * 0.6f / h }
         val s = textSize(t, w, h)
-        val longest = t.lines.maxOf { fill.measureText(it) }
-        return longest / 2f / w to s * 1.1f * t.lines.size / 2f / h
+        val widest = t.lines.withIndex().maxOf { (i, l) -> layout(l, s, t.seed + i * 31).second } + s * 0.8f
+        return widest / 2f / w to (s * 1.2f * t.lines.size + s * 0.5f) / 2f / h
     }
 
     /**
@@ -156,11 +181,9 @@ class GraffitiLayer(res: Resources, private val state: VeravState?) {
     private fun doodleSize(w: Int, h: Int) = min(w, h) * 0.3f
 
     private fun textSize(t: Tag, w: Int, h: Int): Float {
-        var s = min(w, h) * 0.11f
-        fill.textSize = s
-        val longest = t.lines.maxOf { fill.measureText(it) }
-        if (longest > w * 0.72f) s *= w * 0.72f / longest
-        fill.textSize = s; halo.textSize = s
+        var s = min(w, h) * 0.12f
+        val widest = t.lines.withIndex().maxOf { (i, l) -> layout(l, s, t.seed + i * 31).second } + s * 0.8f
+        if (widest > w * 0.8f) s *= w * 0.8f / widest
         return s
     }
 
@@ -181,96 +204,183 @@ class GraffitiLayer(res: Resources, private val state: VeravState?) {
             c.rotate(t.angle, cx, cy)
             val d = t.doodle
             if (d != null) drawDoodle(c, t, d, cx, cy, w, h, p, age, wash)
-            else drawText(c, t, cx, cy, w, h, p, age, wash)
+            else drawPiece(c, t, cx, cy, w, h, p, age, wash)
             c.restore()
         }
     }
 
-    private fun drawText(c: Canvas, t: Tag, cx: Float, cy: Float, w: Int, h: Int, p: Float, age: Long, a: Float) {
+    /** One pass over every letter of a line: translate, tilt and scale it, then draw. */
+    private inline fun letters(c: Canvas, gl: List<Glyph>, left: Float, base: Float, dx: Float, dy: Float, draw: (String) -> Unit) {
+        for (g in gl) {
+            if (g.ch == " ") continue
+            c.save()
+            c.translate(left + g.x + dx, base + g.dy + dy)
+            c.rotate(g.rot)
+            c.scale(g.sc, g.sc)
+            draw(g.ch)
+            c.restore()
+        }
+    }
+
+    /** A proper piece: background cloud, 3D block, black outline, fading fill, shine, sparkles, arrow, signature, drips. */
+    private fun drawPiece(c: Canvas, t: Tag, cx: Float, cy: Float, w: Int, h: Int, p: Float, age: Long, a: Float) {
         val s = textSize(t, w, h)
         val chars = t.lines.sumOf { it.length }.coerceAtLeast(1)
         val progress = p * chars
-        val lineH = s * 1.1f
+        val lineH = s * 1.2f
         val totalH = lineH * t.lines.size
-        halo.maskFilter = BlurMaskFilter(s * 0.2f, BlurMaskFilter.Blur.NORMAL)
-        halo.style = Paint.Style.FILL_AND_STROKE; halo.strokeWidth = s * 0.06f
-        fill.style = Paint.Style.FILL
+        for (pt in listOf(cloud, block, outline, fill, shine)) pt.textSize = s
+        cloud.strokeWidth = s * 0.34f; outline.strokeWidth = s * 0.075f
+        fillShader(s)
         var done = 0f
         val r = Random(t.seed)
+        var lastEnd = 0f; var lastBase = 0f; var lastDy = 0f
+        val layouts = t.lines.mapIndexed { i, l -> layout(l, s, t.seed + i * 31) }
         for ((li, line) in t.lines.withIndex()) {
-            val lw = fill.measureText(line)
-            val left = cx - lw / 2
-            val base = cy - totalH / 2 + lineH * (li + 0.8f)
+            val (gl, lw) = layouts[li]
+            val left = cx - lw / 2 - s * 0.3f
+            val base = cy - totalH / 2 + lineH * (li + 0.78f)
             val shown = (progress - done).coerceIn(0f, line.length.toFloat())
             done += line.length
+            if (li == t.lines.lastIndex) { lastEnd = left + lw; lastBase = base; lastDy = gl.lastOrNull()?.dy ?: 0f }
             if (shown <= 0f) { repeat(line.length) { r.nextFloat(); r.nextFloat() }; continue }
-            val edge = left + lw * (shown / line.length)
+            val edge = left + lw * (shown / line.length) + s * 0.25f
             c.save()
-            c.clipRect(left - s, base - s * 1.5f, edge, base + s * 0.6f)
-            halo.alpha = (30 * a).toInt()
-            c.drawText(line, left, base, halo) // overspray
-            fill.alpha = (215 * a).toInt()
-            c.drawText(line, left, base, fill)
+            c.clipRect(left - s, base - s * 1.6f, if (shown >= line.length) left + lw + s * 2f else edge, base + s * 0.8f)
+            cloud.alpha = (255 * a).toInt()
+            letters(c, gl, left, base, 0f, 0f) { c.drawText(it, 0f, 0f, cloud) }
+            for (k in 9 downTo 1) {
+                block.color = Color.rgb(84 + k * 3, 81 + k * 3, 76 + k * 3); block.alpha = (255 * a).toInt()
+                letters(c, gl, left, base, k * s * 0.013f, k * s * 0.013f) { c.drawText(it, 0f, 0f, block) }
+            }
+            outline.alpha = (255 * a).toInt()
+            letters(c, gl, left, base, 0f, 0f) { c.drawText(it, 0f, 0f, outline) }
+            fill.alpha = (255 * a).toInt()
+            letters(c, gl, left, base, 0f, 0f) { c.drawText(it, 0f, 0f, fill) }
+            shine.alpha = (80 * a).toInt()
+            letters(c, gl, left, base, 0f, 0f) { ch ->
+                c.save(); c.clipRect(-s, -s * 1.2f, s * 3f, -s * 0.5f); c.drawText(ch, 0f, 0f, shine); c.restore()
+            }
             c.restore()
             // drips run down from some letters once they're sprayed
-            var x = left
-            for ((ci, ch) in line.withIndex()) {
-                val cw = fill.measureText(ch.toString())
+            for ((ci, g) in gl.withIndex()) {
                 val roll = r.nextFloat(); val len = r.nextFloat()
                 val sprayedAt = (done - line.length + ci + 1) / chars * t.duration
-                if (ch != ' ' && roll < 0.25f && age > sprayedAt) {
+                if (g.ch != " " && roll < 0.22f && age > sprayedAt) {
                     val grow = ((age - sprayedAt) / 4_000f).coerceIn(0f, 1f)
-                    drawDrip(c, x + cw * (0.3f + 1.6f * roll), base - s * 0.08f, s * (0.12f + len * 0.55f) * grow, s * 0.04f, a)
+                    drawDrip(c, left + g.x + g.adv * g.sc * (0.25f + 2f * roll), base + g.dy + s * 0.02f, s * (0.12f + len * 0.5f) * grow, s * 0.045f, a)
                 }
-                x += cw
             }
             if (shown < line.length) sprayDust(c, edge, base - s * 0.35f, s, a)
         }
+        // finishing touches once the letters are done: sparkles, an arrow, and he signs it
+        val after = age - t.duration
+        if (after > 0) {
+            val k = (after / 900f).coerceIn(0f, 1f) * a
+            val gl0 = layouts[0].first
+            val left0 = cx - layouts[0].second / 2 - s * 0.3f
+            val base0 = cy - totalH / 2 + lineH * 0.78f
+            for (j in 0 until 2) {
+                val g = gl0.getOrNull(1 + j * 3) ?: break
+                sparkle(c, left0 + g.x + g.adv * 0.4f, base0 + g.dy - s * 0.62f, s * 0.13f, k)
+            }
+            arrow(c, lastEnd + s * 0.05f, lastBase + lastDy - s * 0.55f, s, k)
+            sig.textSize = s * 0.3f; sig.alpha = (235 * k).toInt()
+            c.drawText("verav", lastEnd - s * 1.4f, lastBase + s * 0.55f, sig)
+        }
     }
 
+    private fun sparkle(c: Canvas, x: Float, y: Float, r: Float, a: Float) {
+        star.alpha = (255 * a).toInt()
+        path.reset()
+        path.moveTo(x, y - r); path.lineTo(x + r * 0.2f, y - r * 0.2f); path.lineTo(x + r, y); path.lineTo(x + r * 0.2f, y + r * 0.2f)
+        path.lineTo(x, y + r); path.lineTo(x - r * 0.2f, y + r * 0.2f); path.lineTo(x - r, y); path.lineTo(x - r * 0.2f, y - r * 0.2f); path.close()
+        c.drawPath(path, star)
+    }
+
+    private fun arrow(c: Canvas, x: Float, y: Float, s: Float, a: Float) {
+        path.reset()
+        path.moveTo(x, y); path.quadTo(x + s * 0.4f, y - s * 0.35f, x + s * 0.6f, y - s * 0.05f)
+        outline.alpha = (255 * a).toInt(); outline.strokeWidth = s * 0.16f
+        c.drawPath(path, outline)
+        drip.alpha = (255 * a).toInt(); drip.style = Paint.Style.STROKE; drip.strokeWidth = s * 0.08f
+        c.drawPath(path, drip)
+        drip.style = Paint.Style.FILL
+        path.reset()
+        path.moveTo(x + s * 0.76f, y + s * 0.06f); path.lineTo(x + s * 0.44f, y + s * 0.05f); path.lineTo(x + s * 0.66f, y - s * 0.22f); path.close()
+        c.drawPath(path, outline)
+        c.drawPath(path, drip)
+        outline.strokeWidth = s * 0.075f
+    }
+
+    /** Drawings get the same treatment: cloud, 3D, outline, light fill and a shine line. */
     private fun drawDoodle(c: Canvas, t: Tag, d: Doodles.Doodle, cx: Float, cy: Float, w: Int, h: Int, p: Float, age: Long, a: Float) {
         val s = doodleSize(w, h)
         val ox = cx - s / 2; val oy = cy - s / 2
         val total = d.strokes.sumOf { strokeLen(it).toDouble() }.toFloat()
         var left = p * total
-        val sw = s * 0.05f
-        fill.style = Paint.Style.STROKE; fill.strokeWidth = sw; fill.alpha = (215 * a).toInt()
-        halo.style = Paint.Style.STROKE; halo.strokeWidth = sw * 1.8f; halo.alpha = (30 * a).toInt()
-        halo.maskFilter = BlurMaskFilter(sw * 1.4f, BlurMaskFilter.Blur.NORMAL)
-        val r = Random(t.seed)
-        var travelled = 0f
+        val sw = s * 0.06f
+        // the part of each stroke sprayed so far
+        val paths = ArrayList<Path>()
+        var tipX = 0f; var tipY = 0f; var spraying = false
         for (st in d.strokes) {
             if (left <= 0f) break
             val len = strokeLen(st)
-            path.reset()
-            path.moveTo(ox + st[0] * s, oy + st[1] * s)
+            val pa = Path()
+            pa.moveTo(ox + st[0] * s, oy + st[1] * s)
             var rem = left
-            var tipX = ox + st[0] * s; var tipY = oy + st[1] * s
             var i = 2
             while (i < st.size) {
                 val x0 = st[i - 2]; val y0 = st[i - 1]; val x1 = st[i]; val y1 = st[i + 1]
                 val seg = hypot(x1 - x0, y1 - y0)
                 val k = if (seg <= 0f) 1f else min(1f, rem / seg)
                 tipX = ox + (x0 + (x1 - x0) * k) * s; tipY = oy + (y0 + (y1 - y0) * k) * s
-                path.lineTo(tipX, tipY)
+                pa.lineTo(tipX, tipY)
                 rem -= seg
                 if (rem <= 0f) break
                 i += 2
             }
-            c.drawPath(path, halo)
-            c.drawPath(path, fill)
-            // a drip from the lowest point of some strokes, once that stroke is sprayed
+            paths.add(pa)
+            spraying = left < len
+            left -= len
+        }
+        fun pass(paint: Paint, width: Float, dx: Float = 0f, dy: Float = 0f) {
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = width
+            c.save(); c.translate(dx, dy)
+            for (pa in paths) c.drawPath(pa, paint)
+            c.restore()
+        }
+        cloud.alpha = (255 * a).toInt(); pass(cloud, sw * 3.6f)
+        for (k in 7 downTo 1) {
+            block.color = Color.rgb(84 + k * 3, 81 + k * 3, 76 + k * 3); block.alpha = (255 * a).toInt()
+            pass(block, sw * 1.6f, k * sw * 0.16f, k * sw * 0.16f)
+        }
+        outline.alpha = (255 * a).toInt(); pass(outline, sw * 1.7f)
+        drip.alpha = (255 * a).toInt(); pass(drip, sw)
+        shine.alpha = (110 * a).toInt(); pass(shine, sw * 0.28f, -sw * 0.18f, -sw * 0.18f)
+        outline.strokeWidth = s * 0.075f; drip.style = Paint.Style.FILL; shine.style = Paint.Style.FILL; block.style = Paint.Style.FILL
+        cloud.style = Paint.Style.STROKE; outline.style = Paint.Style.STROKE
+        // drips from the lowest point of some strokes, once that stroke is done
+        val r = Random(t.seed)
+        var travelled = 0f
+        for ((si, st) in d.strokes.withIndex()) {
+            val len = strokeLen(st)
             val roll = r.nextFloat(); val dl = r.nextFloat()
-            if (roll < 0.45f && left >= len) {
+            if (si < paths.size - (if (spraying) 1 else 0) && roll < 0.45f) {
                 var bi = 0
                 for (j in 0 until st.size / 2) if (st[j * 2 + 1] > st[bi * 2 + 1]) bi = j
                 val doneAt = (travelled + len) / total * t.duration
                 val grow = ((age - doneAt) / 4_000f).coerceIn(0f, 1f)
-                drawDrip(c, ox + st[bi * 2] * s, oy + st[bi * 2 + 1] * s, s * (0.06f + dl * 0.2f) * grow, sw * 0.7f, a)
+                drawDrip(c, ox + st[bi * 2] * s, oy + st[bi * 2 + 1] * s + sw * 0.4f, s * (0.06f + dl * 0.2f) * grow, sw * 0.6f, a)
             }
-            if (left < len) sprayDust(c, tipX, tipY, s * 0.4f, a)
-            left -= len
             travelled += len
+        }
+        if (spraying) sprayDust(c, tipX, tipY, s * 0.4f, a)
+        else if (age > t.duration) {
+            val k = ((age - t.duration) / 900f).coerceIn(0f, 1f) * a
+            sparkle(c, ox + s * 0.15f, oy + s * 0.1f, s * 0.06f, k)
+            sig.textSize = s * 0.13f; sig.alpha = (235 * k).toInt()
+            c.drawText("verav", ox + s * 0.62f, oy + s * 1.08f, sig)
         }
     }
 
@@ -283,7 +393,7 @@ class GraffitiLayer(res: Resources, private val state: VeravState?) {
 
     private fun drawDrip(c: Canvas, x: Float, y: Float, len: Float, width: Float, a: Float) {
         if (len <= 0.5f) return
-        drip.alpha = (185 * a).toInt()
+        drip.alpha = (240 * a).toInt()
         drip.strokeWidth = width
         c.drawLine(x, y, x, y + len, drip)
         c.drawCircle(x, y + len, width * 0.85f, drip)
@@ -321,7 +431,7 @@ class GraffitiLayer(res: Resources, private val state: VeravState?) {
             for (word in words) {
                 var wd = word
                 while (wd.length > 16) { if (cur.isNotEmpty()) { lines.add(cur); cur = "" }; lines.add(wd.take(16)); wd = wd.drop(16) }
-                cur = if (cur.isEmpty()) wd else if (cur.length + 1 + wd.length <= 14) "$cur $wd" else { lines.add(cur); wd }
+                cur = if (cur.isEmpty()) wd else if (cur.length + 1 + wd.length <= 12) "$cur $wd" else { lines.add(cur); wd }
             }
             if (cur.isNotEmpty()) lines.add(cur)
             if (lines.size > 3) { val keep = lines.take(3).toMutableList(); keep[2] = keep[2].take(13) + "…"; return keep }
