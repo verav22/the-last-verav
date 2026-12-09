@@ -21,6 +21,7 @@ class AshLayer(res: Resources, private val state: VeravState) {
 
     private val buttArt: List<Bitmap> = listOf(R.drawable.verav_butt_0, R.drawable.verav_butt_1, R.drawable.verav_butt_2, R.drawable.verav_butt_3)
         .map { BitmapFactory.decodeResource(res, it, BitmapFactory.Options().apply { inScaled = false }) }
+    private val canArt: Bitmap = BitmapFactory.decodeResource(res, R.drawable.verav_can_floor, BitmapFactory.Options().apply { inScaled = false })
     private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var seeded = false
 
@@ -28,8 +29,10 @@ class AshLayer(res: Resources, private val state: VeravState) {
         val worldX: Float, val y: Float,       // where it lands (world units / screen-height fraction)
         val fromX: Float, val fromY: Float,    // where it fell from (cigarette tip)
         val born: Long, val life: Long,        // wall-clock ms
-        val butt: Boolean, val seed: Int,
-    )
+        val kind: Int, val seed: Int,
+    ) {
+        val butt get() = kind == BUTT
+    }
 
     private val bits = ArrayList<Bit>()
     private var lastSaved: String? = null
@@ -47,7 +50,7 @@ class AshLayer(res: Resources, private val state: VeravState) {
             val f = entry.split(',')
             if (f.size != 8) continue
             runCatching {
-                val b = Bit(f[0].toFloat(), f[1].toFloat(), f[2].toFloat(), f[3].toFloat(), f[4].toLong(), f[5].toLong(), f[6] == "1", f[7].toInt())
+                val b = Bit(f[0].toFloat(), f[1].toFloat(), f[2].toFloat(), f[3].toFloat(), f[4].toLong(), f[5].toLong(), f[6].toInt(), f[7].toInt())
                 if (now < b.born + b.life) bits.add(b)
             }
         }
@@ -55,7 +58,7 @@ class AshLayer(res: Resources, private val state: VeravState) {
 
     private fun save() {
         val s = bits.joinToString(";") {
-            "${it.worldX},${it.y},${it.fromX},${it.fromY},${it.born},${it.life},${if (it.butt) 1 else 0},${it.seed}"
+            "${it.worldX},${it.y},${it.fromX},${it.fromY},${it.born},${it.life},${it.kind},${it.seed}"
         }
         lastSaved = s
         state.ash = s
@@ -80,9 +83,26 @@ class AshLayer(res: Resources, private val state: VeravState) {
         val landY = (tipY + 0.12f + rnd.nextFloat() * 0.12f).coerceIn(0.3f, 0.88f)
         val life = if (butt) rnd.nextLong(60, 120) * 60_000L else rnd.nextLong(25, 50) * 60_000L
         bits.add(Bit(tipWorldX + (rnd.nextFloat() - 0.5f) * 0.04f, landY, tipWorldX, tipY,
-            System.currentTimeMillis(), life, butt, rnd.nextInt()))
-        while (bits.size > 30) bits.removeAt(0)
+            System.currentTimeMillis(), life, if (butt) BUTT else PILE, rnd.nextInt()))
+        trim()
         save()
+    }
+
+    /** He threw the empty spray can: it flies in an arc and stays on the floor until you clean up. */
+    fun throwCan(fromWorldX: Float, fromY: Float, rnd: Random = Random) {
+        val landX = fromWorldX - 0.08f - rnd.nextFloat() * 0.16f
+        val landY = 0.8f + rnd.nextFloat() * 0.08f
+        bits.add(Bit(landX, landY, fromWorldX, fromY, System.currentTimeMillis() + 550L, 7 * 24 * 3_600_000L, CAN, rnd.nextInt()))
+        trim()
+        save()
+    }
+
+    /** Old piles and butts go first; cans stay until you clean. */
+    private fun trim() {
+        while (bits.size > 40) {
+            val i = bits.indexOfFirst { it.kind != CAN }
+            bits.removeAt(if (i >= 0) i else 0)
+        }
     }
 
     /** A few old butts are always lying around somewhere in his world. */
@@ -96,7 +116,7 @@ class AshLayer(res: Resources, private val state: VeravState) {
         repeat(rnd.nextInt(3, 6) - butts.coerceAtMost(2)) {
             val x = 0.1f + rnd.nextFloat() * (world - 0.2f)
             val y = 0.55f + rnd.nextFloat() * 0.33f
-            bits.add(Bit(x, y, x, y, now - 5_000L, rnd.nextLong(60, 120) * 60_000L, true, rnd.nextInt()))
+            bits.add(Bit(x, y, x, y, now - 5_000L, rnd.nextLong(60, 120) * 60_000L, BUTT, rnd.nextInt()))
         }
         save()
     }
@@ -108,11 +128,13 @@ class AshLayer(res: Resources, private val state: VeravState) {
         for (b in bits) {
             val age = now - b.born
             if (age >= b.life) { expired = true; continue }
+            if (age < 0) continue
             val sx = (b.worldX - viewLeft) * w
-            if (sx < -scale || sx > w + scale) continue
             val fade = min(1f, (b.life - age) / 120_000f) // the last two minutes: fades away
-            val fall = min(1f, age / 1_400f)
             val r = Random(b.seed)
+            if (b.kind == CAN) { drawCan(c, b, age, sx, w, h, viewLeft, scale, fade, r); continue }
+            if (sx < -scale || sx > w + scale) continue
+            val fall = min(1f, age / 1_400f)
             if (fall < 1f) {
                 // flakes still drifting down from the tip
                 val fx = (b.fromX - viewLeft) * w
@@ -158,5 +180,28 @@ class AshLayer(res: Resources, private val state: VeravState) {
         c.restore()
     }
 
+    private fun drawCan(c: Canvas, b: Bit, age: Long, sx: Float, w: Int, h: Int, viewLeft: Float, s: Float, a: Float, r: Random) {
+        val cw = s * 0.3f
+        val ch = cw * canArt.height / canArt.width
+        val rest = -12f + r.nextFloat() * 24f
+        val flight = 900f
+        val k = min(1f, age / flight)
+        val fx = (b.fromX - viewLeft) * w
+        val x = fx + (sx - fx) * k
+        val y = (b.fromY + (b.y - b.fromY) * k) * h - kotlin.math.sin(k * Math.PI).toFloat() * h * 0.12f // up over his shoulder, then down
+        if (x < -cw || x > w + cw) return
+        val spin = if (k < 1f) k * 540f else 0f
+        // a little bounce when it lands
+        val bounce = if (age > flight && age < flight + 350) kotlin.math.sin((age - flight) / 350f * Math.PI).toFloat() * s * 0.03f else 0f
+        c.save()
+        c.rotate(rest + spin, x, y - bounce)
+        bmpPaint.alpha = (255 * a).toInt()
+        rect.set(x - cw / 2, y - bounce - ch / 2, x + cw / 2, y - bounce + ch / 2)
+        c.drawBitmap(canArt, null, rect, bmpPaint)
+        c.restore()
+    }
+
     fun clear() { bits.clear(); save() }
+
+    private companion object { const val PILE = 0; const val BUTT = 1; const val CAN = 2 }
 }

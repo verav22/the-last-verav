@@ -13,7 +13,7 @@ import kotlin.random.Random
 /**
  * White spray-paint graffiti on the wall of his room: whatever you texted him, sprayed letter by
  * letter while he holds the can, with a soft overspray halo and drips that run down afterwards.
- * Tags last a day. Saved in prefs (when [state] is given) so the home and lock screen share them.
+ * Tags stay until you have him clean the wall. Saved in prefs (when [state] is given) so the home and lock screen share them.
  */
 class GraffitiLayer(private val state: VeravState?) {
 
@@ -26,6 +26,7 @@ class GraffitiLayer(private val state: VeravState?) {
 
     private val tags = ArrayList<Tag>()
     private var lastSaved: String? = null
+    private var washAt = 0L // he's scrubbing the wall: everything fades out
 
     private val font: Typeface = Typeface.create(Typeface.create("casual", Typeface.BOLD), 700, false)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = font; color = Color.rgb(238, 235, 228) }
@@ -40,7 +41,13 @@ class GraffitiLayer(private val state: VeravState?) {
         val s = state ?: return
         val saved = s.graffiti
         if (saved == lastSaved) return
+        if (saved.isEmpty() && tags.isNotEmpty() && lastSaved != null) { // cleaned from the app: wash it off, don't just vanish
+            lastSaved = saved
+            washAt = System.currentTimeMillis()
+            return
+        }
         lastSaved = saved
+        washAt = 0L
         tags.clear()
         for (e in saved.split(';')) {
             val f = e.split(',')
@@ -65,16 +72,18 @@ class GraffitiLayer(private val state: VeravState?) {
     /** He sprays [text] at this spot. Returns the tag, or null if it's already on the wall (the other screen did it). */
     fun add(id: Long, text: String, worldX: Float, y: Float, startDelayMs: Long = 2_000L, rnd: Random = Random): Tag? {
         sync()
+        if (washAt != 0L) { tags.clear(); washAt = 0L }
         if (tags.any { it.id == id }) return null
         tags.removeAll { kotlin.math.abs(it.worldX - worldX) < 0.6f && kotlin.math.abs(it.y - y) < 0.2f } // paints over the old one
         val t = Tag(id, text.trim().take(80), worldX, y, -6f + rnd.nextFloat() * 12f, System.currentTimeMillis() + startDelayMs, rnd.nextInt())
         tags.add(t)
-        while (tags.size > 10) tags.removeAt(0)
+        while (tags.size > 24) tags.removeAt(0)
         save()
         return t
     }
 
-    fun clear() { tags.clear(); save() }
+    fun clear() { washAt = System.currentTimeMillis(); save0() }
+    private fun save0() { val s = state; lastSaved = ""; s?.graffiti = "" }
 
     /** True while he's still spraying something. */
     fun spraying(wall: Long = System.currentTimeMillis()) = tags.any { wall - it.born in 0 until it.duration }
@@ -97,14 +106,17 @@ class GraffitiLayer(private val state: VeravState?) {
     }
 
     fun draw(c: Canvas, w: Int, h: Int, viewLeft: Float, wall: Long) {
-        val expired = tags.removeAll { wall - it.born > DAY }
-        if (expired) save()
+        var wash = 1f
+        if (washAt != 0L) {
+            wash = 1f - (wall - washAt) / 2_500f
+            if (wash <= 0f) { tags.clear(); washAt = 0L; return }
+        }
         for (t in tags) {
             val cx = (t.worldX - viewLeft) * w
             if (cx < -w * 0.6f || cx > w * 1.6f) continue
             val age = wall - t.born
             if (age < 0) continue
-            val fade = ((DAY - age) / 3_600_000f).coerceIn(0f, 1f) // fades out over its last hour
+            val fade = wash // stays until you have him clean the wall
             val s = size(t, w, h)
             val lineH = s * 1.05f
             val totalH = lineH * t.lines.size
@@ -165,7 +177,6 @@ class GraffitiLayer(private val state: VeravState?) {
     }
 
     companion object {
-        private const val DAY = 24 * 3_600_000L
 
         /** Up to 3 lines of about 14 characters, broken at spaces where possible. */
         fun wrap(text: String): List<String> {

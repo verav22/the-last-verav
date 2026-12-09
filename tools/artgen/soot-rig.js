@@ -399,6 +399,7 @@ function drawCan(ctx, r, P, S, J) {
   ctx.save();
   ctx.translate(G.cx, G.cy);
   ctx.rotate(G.ang);
+  ctx.globalAlpha = Math.min(1, P.can);
   // body
   const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
   g.addColorStop(0, '#26241f'); g.addColorStop(0.4, '#5d5a54'); g.addColorStop(0.65, '#45423d'); g.addColorStop(1, '#1d1b18');
@@ -425,6 +426,33 @@ function drawCan(ctx, r, P, S, J) {
     stroke(ctx, `rgba(10,10,9,${0.2 + 0.2 * S()})`, w * 0.04, -w / 2, y, -w * 0.3, y + h * 0.03, -w * 0.15, y + h * 0.07);
   }
   ctx.restore();
+}
+
+// The empty can he threw on the floor: lying on its side, a dent, a white splat by the nozzle. 256 x 128.
+function renderFloorCan(canvas) {
+  canvas.width = 256; canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 256, 128);
+  // soft shadow
+  const sg = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  sg.addColorStop(0, 'rgba(0,0,0,0.45)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.save(); ctx.translate(124, 98); ctx.scale(92, 14); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, 1, 0, TAU); ctx.fill(); ctx.restore();
+  // a little white paint splat where the last drops came out
+  const R = rng(SEED + 4242);
+  ctx.fillStyle = 'rgba(236,233,226,0.85)';
+  ctx.beginPath(); ctx.ellipse(222, 96, 16, 5, 0, 0, TAU); ctx.fill();
+  for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.arc(205 + R() * 46, 90 + R() * 14, 1 + R() * 2.5, 0, TAU); ctx.fill(); }
+  const r = 260, P = pose({ can: 1, canY: 0, canAng: 162 });
+  const G = canGeom(r, P);
+  ctx.save();
+  ctx.translate(120 - G.cx, 70 - G.cy);
+  drawCan(ctx, r, P, rng(SEED + 31), rng(SEED + 32));
+  ctx.restore();
+  // a dent
+  ctx.strokeStyle = 'rgba(10,10,9,0.7)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(88, 48); ctx.quadraticCurveTo(96, 58, 90, 70); ctx.stroke();
+  ctx.strokeStyle = 'rgba(200,196,188,0.35)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(92, 49); ctx.quadraticCurveTo(99, 58, 94, 69); ctx.stroke();
 }
 
 function drawSprayMist(ctx, r, x, y, P, J) {
@@ -1231,6 +1259,14 @@ const CLIPS = {
     lidL: 0.33, lidR: 0.36, slantL: 0.2, slantR: 0.2, mouth: -0.3, mouthOpen: 0.15,
     tilt: -5 + 2 * Math.sin(TAU * t * 2), x: -0.03, y: 0.03 * Math.sin(TAU * t * 2), sway: TAU * t }) },
 
+  // done: the empty can goes over his shoulder onto the floor (the wallpaper animates it landing)
+  spray_toss: { fps: 10, frames: 12, pose: (i, t) => {
+    const wind = win(t, 0, 0.35, 0.2, 0.1), gone = t > 0.5;
+    return pose({ can: gone ? 0 : 1, canY: 0.12 * wind - (t > 0.35 ? 0.6 * smooth((t - 0.35) / 0.15) : 0), canAng: -25 * wind + (t > 0.35 ? 90 * (t - 0.35) * 6 : 0),
+      gLx: -0.6 + 0.3 * t, gRx: -0.6 + 0.3 * t, gLy: 0.5 * t, gRy: 0.5 * t, lidL: 0.5, lidR: 0.53, mouth: -0.35,
+      squash: 1 + 0.04 * wind, tilt: -6 * wind + 4 * (gone ? 1 : 0), sway: TAU * t });
+  } },
+
   // headphones on: nodding to the beat, eyes closed, almost smiling
   vibing: { fps: 8, frames: 16, pose: (i, t) => {
     const beat = Math.abs(Math.sin(Math.PI * 2 * t)); // two nods per loop
@@ -1240,4 +1276,4 @@ const CLIPS = {
 
 };
 
-window.SOOT = { CLIPS, renderFrame, renderWindowFrame, renderButt, renderFireplace, renderFire, renderHeadphones, pose };
+window.SOOT = { CLIPS, renderFrame, renderFloorCan, renderWindowFrame, renderButt, renderFireplace, renderFire, renderHeadphones, pose };

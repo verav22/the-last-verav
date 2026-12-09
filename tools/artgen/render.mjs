@@ -72,6 +72,7 @@ const props = await page.evaluate((size) => {
   const out = {};
   const c = () => document.createElement('canvas');
   for (let v = 0; v < 4; v++) { const k = c(); window.SOOT.renderButt(k, v); out[`verav_butt_${v}`] = k.toDataURL('image/webp', 0.9); }
+  { const k = c(); window.SOOT.renderFloorCan(k); out.verav_can_floor = k.toDataURL('image/webp', 0.9); }
   { const k = c(); k.width = k.height = size; window.SOOT.renderHeadphones(k); out.verav_headphones = k.toDataURL('image/webp', 0.9); }
   return out;
 }, SIZE);
@@ -80,6 +81,7 @@ const propPreview = await page.evaluate(() => {
   const W = 1200, H = 520, k = document.createElement('canvas'); k.width = W; k.height = H;
   const g = k.getContext('2d'); g.fillStyle = '#141312'; g.fillRect(0, 0, W, H);
   for (let v = 0; v < 4; v++) { const b = document.createElement('canvas'); window.SOOT.renderButt(b, v); g.drawImage(b, 540 + (v % 2) * 270, 20 + Math.floor(v / 2) * 140); }
+  { const fc = document.createElement('canvas'); window.SOOT.renderFloorCan(fc); g.drawImage(fc, 20, 20); }
   const fr = document.createElement('canvas'); fr.width = fr.height = 384;
   window.SOOT.renderFrame(fr, window.SOOT.CLIPS.vibing.pose(3, 3 / 16), 3); g.drawImage(fr, 560, 300, 220, 220);
   const hp = document.createElement('canvas'); hp.width = hp.height = 384; window.SOOT.renderHeadphones(hp); g.drawImage(hp, 560, 300, 220, 220);

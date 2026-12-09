@@ -270,7 +270,7 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
             // he sprays it on the wall first (shake, spray for as long as the text takes), then answers
             val sprayMs = com.lastverav.wallpaper.GraffitiLayer.Tag(0, text, 0f, 0f, 0f, 0, 0).duration
             val loops = ((sprayMs + 1_999) / 2_000).toInt()
-            val spray = listOf(b("spray_shake", 2), b("spraying", loops), b("spray_shake"))
+            val spray = listOf(b("spray_shake", 2), b("spraying", loops), b("spray_toss"))
             val words = if (rnd.nextFloat() < 0.4f) Replies.afterSpraying.random(rnd) else reply
             return Scene("texted", wake + spray + beats.drop(wake.size), words, messageDelayMs = 2_500L + loops * 2_000L)
         }

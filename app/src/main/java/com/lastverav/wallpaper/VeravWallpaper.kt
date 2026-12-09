@@ -206,6 +206,8 @@ class VeravWallpaper : WallpaperService() {
             val tipY = (wanderer.y * h + 0.3f * size) / h
             if (lastClip == "smoking" && clip in smoking && kotlin.random.Random.nextFloat() < 0.8f) ash.drop(tipX, tipY, butt = false)
             if (lastClip in smoking && clip !in smoking) ash.drop(tipX, tipY, butt = true)
+            // done spraying: the empty can goes over his shoulder onto the floor
+            if (clip == "spray_toss") ash.throwCan(wanderer.viewLeft + (wanderer.screenX * w - 0.25f * size) / w, (wanderer.y * h - 0.1f * size) / h)
             lastClip = clip
         }
 

@@ -76,7 +76,9 @@ It always still rains, with lightning every few seconds.
 **Graffiti**: everything else you text him (not the greetings) he sprays on his wall in white:
 he floats over, shakes the can, and writes it letter by letter, with overspray and drips running
 down. It appears in the app right away and on the wallpaper (on the page you're looking at) when
-you go home. Tags stay a day; "wash the graffiti off his wall" in `···` cleans it. He also has coffee on his own most mornings.
+you go home. When he's done he throws the empty can over his shoulder onto the floor.
+Tags stay on the wall until you pick "make him clean the graffiti off the wall" in `···`;
+empty cans stay until "clean up his ashes, butts and spray cans". He also has coffee on his own most mornings.
 The window pops up in the app straight away and on the wallpaper when you go back home,
 where he answers you again. The moon or sun stays in his window for 10 hours.
 

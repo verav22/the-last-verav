@@ -157,10 +157,10 @@ class MainActivity : ComponentActivity() {
                 Option("he smokes: " + listOf("never", "sometimes", "often", "like a chimney")[smoke]) {
                     smoke = (smoke + 1) % 4; state.smokiness = smoke; WidgetDirector.notifySettingsChanged(this@MainActivity)
                 }
-                Option(if (ashGone) "ashes cleaned. he'll make more." else "clean up his ashes") {
+                Option(if (ashGone) "cleaned. he'll make more mess." else "clean up his ashes, butts and spray cans") {
                     state.ash = ""; state.ashClearedAt = System.currentTimeMillis(); ashGone = true
                 }
-                Option(if (wallClean) "wall washed. he'll be back with the can." else "wash the graffiti off his wall") {
+                Option(if (wallClean) "he scrubbed the wall. it won't last." else "make him clean the graffiti off the wall") {
                     state.graffiti = ""; appWall.clear(); wallClean = true
                 }
                 Option("put him on the home screen") { pinWidget() }
