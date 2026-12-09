@@ -282,6 +282,26 @@ class Brain(private val state: VeravState, private val rnd: Random = Random.Defa
         return Scene("texted", beats, reply)
     }
 
+    /** Scrubbing a piece of his graffiti off the wall with a soapy sponge. */
+    fun cleanScene(travelMs: Long, scrubMs: Long, first: Boolean, last: Boolean): Scene {
+        state.asleep = false
+        val idle = com.lastverav.anim.ClipLibrary["idle"].let { it.frames.size * 1000L / it.fps }
+        val go = ((travelMs + idle - 1) / idle).toInt()
+        val loops = ((scrubMs + 1_999) / 2_000).toInt()
+        val beats = (if (go > 0) listOf(b("idle", go)) else emptyList()) +
+            listOf(b("scrubbing", loops)) + (if (last) listOf(b("scrub_done"), b("still", 4)) else emptyList())
+        state.lastScene = "cleaning"
+        val startLines = listOf("fine. i'll clean it. it was art, though.", "scrubbing off my own masterpiece. this is what fame costs.",
+            "okay okay. the wall will be boring again.", "cleaning. against my artistic will.", "where's the soap... found it. ugh.")
+        val endLines = listOf("spotless. boring. i hate it.", "done. a blank wall. just like my mind.",
+            "clean. for now. i still have cans.", "there. the landlord would be proud. i don't have a landlord.")
+        return when {
+            first -> Scene("cleaning", beats, startLines.random(rnd))
+            last -> Scene("cleaning", beats, endLines.random(rnd), messageDelayMs = go * idle + loops * 2_000L)
+            else -> Scene("cleaning", beats)
+        }
+    }
+
     /** Morning coffee: a few slow sips, an "ahh", steam. */
     private fun coffee(): List<Beat> = buildList {
         add(b("coffee_hold", 2))

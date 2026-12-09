@@ -93,6 +93,16 @@ class VeravState private constructor(private val p: SharedPreferences) {
     /** The moon or sun stays in the window for 10 hours after you said good night / good morning. */
     fun skyNow(now: Long = System.currentTimeMillis()): Int = if (now - skyAt < 10 * 3600_000L) sky else 0
 
+    /** The last "clean up the ashes" the wallpaper has finished fading away. */
+    var ashHandledAt: Long
+        get() = p.getLong("ashHandledAt", 0L)
+        set(v) = p.edit().putLong("ashHandledAt", v).apply()
+
+    /** When you asked him to clean the graffiti off; pieces sprayed before this get scrubbed off one by one. */
+    var graffitiCleanAt: Long
+        get() = p.getLong("graffitiCleanAt", 0L)
+        set(v) = p.edit().putLong("graffitiCleanAt", v).apply()
+
     /** Graffiti on his wall, serialized by GraffitiLayer. */
     var graffiti: String
         get() = p.getString("graffiti", "") ?: ""

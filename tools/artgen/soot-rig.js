@@ -45,6 +45,7 @@ function pose(over = {}) {
     mouth: 0, mouthOpen: 0, hide: 0, window: 0, notes: 0, nT: 0, ring: 0,
     mug: 0, mugLift: 0, steam: 0, sT: 0,
     can: 0, canY: 0, canAng: 0, spray: 0, spT: 0,
+    sponge: 0, spA: 0, foam: 0,
   }, over);
 }
 
@@ -470,6 +471,55 @@ function drawSprayMist(ctx, r, x, y, P, J) {
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x - r * 0.2, y, r * 0.22, 0, TAU); ctx.fill();
 }
 
+// ---------- sponge (cleaning the graffiti off) ----------
+// A soapy kitchen sponge held out on his left, scrubbing in circles against the wall.
+function spongeGeom(r, P) {
+  return { cx: (-0.86 + 0.11 * Math.cos(P.spA)) * r, cy: (0.12 + 0.1 * Math.sin(P.spA)) * r, ang: (8 * Math.sin(P.spA) * Math.PI) / 180,
+    w: 0.52 * r, h: 0.34 * r };
+}
+
+function drawSponge(ctx, r, P, S, J) {
+  const G = spongeGeom(r, P);
+  const w = G.w, h = G.h;
+  ctx.save();
+  ctx.translate(G.cx, G.cy);
+  ctx.rotate(G.ang);
+  ctx.globalAlpha = Math.min(1, P.sponge);
+  // green scouring layer on the wall side, yellow sponge, holes, charcoal outline
+  ctx.fillStyle = '#4f5a3c';
+  ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w * 0.22, h, h * 0.15); ctx.fill();
+  const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+  g.addColorStop(0, '#d8c27a'); g.addColorStop(1, '#a88f45');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.roundRect(-w / 2 + w * 0.2, -h / 2, w * 0.8, h, h * 0.2); ctx.fill();
+  const R = rng(SEED + 515);
+  ctx.fillStyle = 'rgba(90,72,30,0.55)';
+  for (let i = 0; i < 22; i++) { ctx.beginPath(); ctx.ellipse(-w * 0.25 + R() * w * 0.7, -h * 0.4 + R() * h * 0.8, 1 + R() * w * 0.025, 1 + R() * h * 0.05, R() * 3, 0, TAU); ctx.fill(); }
+  ctx.strokeStyle = 'rgba(14,13,12,0.85)'; ctx.lineWidth = w * 0.03;
+  ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, h * 0.18); ctx.stroke();
+  for (let i = 0; i < 6; i++) {
+    const y = -h / 2 + S() * h;
+    stroke(ctx, `rgba(20,18,14,${0.2 + 0.2 * S()})`, w * 0.02, -w * 0.2 + S() * w * 0.5, y, w * 0.1, y + h * 0.1, w * 0.3, y + h * 0.15);
+  }
+  ctx.restore();
+}
+
+function drawFoam(ctx, r, x, y, P, J) {
+  if (P.foam <= 0.02) return;
+  const R = rng(SEED + 1300 + Math.floor(P.spA * 50));
+  for (let i = 0; i < 26; i++) {
+    const a = R() * TAU, d = r * (0.12 + R() * 0.28);
+    const bx = x + Math.cos(a) * d * 1.2 - r * 0.12, by = y + Math.sin(a) * d * 0.8;
+    const br = r * (0.015 + R() * 0.045);
+    ctx.fillStyle = `rgba(236,236,232,${0.25 * P.foam})`;
+    ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU); ctx.fill();
+    ctx.strokeStyle = `rgba(250,250,246,${0.75 * P.foam})`; ctx.lineWidth = Math.max(1, br * 0.18);
+    ctx.stroke();
+    ctx.fillStyle = `rgba(255,255,255,${0.8 * P.foam})`;
+    ctx.beginPath(); ctx.arc(bx - br * 0.35, by - br * 0.35, br * 0.22, 0, TAU); ctx.fill();
+  }
+}
+
 // ---------- cigarette ----------
 function cigGeom(r, P) {
   // Hangs down-right from where a mouth would be. A drag only lifts it a little: it never points up.
@@ -774,7 +824,14 @@ function renderFrame(canvas, P, boil) {
   if (P.cig > 0.02) drawCigarette(ctx, r, P, S, J);
   if (P.mug > 0.02) drawMug(ctx, r, P, S, J);
   if (P.can > 0.02) drawCan(ctx, r, P, S, J);
+  if (P.sponge > 0.02) drawSponge(ctx, r, P, S, J);
   ctx.restore();
+
+  if (P.sponge > 0.02) {
+    const G = spongeGeom(r, P);
+    const [fx, fy] = toWorld(G.cx - G.w * 0.4, G.cy, ox, oy, r, P);
+    drawFoam(ctx, r, fx, fy, P, J);
+  }
 
   if (P.can > 0.02) {
     const G = canGeom(r, P);
@@ -1265,6 +1322,20 @@ const CLIPS = {
     return pose({ can: gone ? 0 : 1, canY: 0.12 * wind - (t > 0.35 ? 0.6 * smooth((t - 0.35) / 0.15) : 0), canAng: -25 * wind + (t > 0.35 ? 90 * (t - 0.35) * 6 : 0),
       gLx: -0.6 + 0.3 * t, gRx: -0.6 + 0.3 * t, gLy: 0.5 * t, gRy: 0.5 * t, lidL: 0.5, lidR: 0.53, mouth: -0.35,
       squash: 1 + 0.04 * wind, tilt: -6 * wind + 4 * (gone ? 1 : 0), sway: TAU * t });
+  } },
+
+  // cleaning the graffiti off: scrubbing in circles with a soapy sponge, deeply unimpressed
+  scrubbing: { fps: 8, frames: 16, pose: (i, t) => pose({
+    sponge: 1, spA: TAU * t * 2, foam: 1,
+    gLx: -0.75, gRx: -0.75, gLy: 0.05, gRy: 0.05, lidL: 0.38, lidR: 0.41, slantL: 0.3, slantR: 0.3, mouth: -0.55,
+    x: -0.02 + 0.015 * Math.cos(TAU * t * 2), y: 0.015 * Math.sin(TAU * t * 2), tilt: -4 + 3 * Math.sin(TAU * t * 2),
+    squash: 1 + 0.02 * Math.sin(TAU * t * 4), sway: TAU * t }) },
+
+  scrub_done: { fps: 8, frames: 12, pose: (i, t) => {
+    const d = win(t, 0.2, 0.7, 0.2, 0.25);
+    return pose({ sponge: 1 - smooth((t - 0.6) / 0.4), spA: 0, foam: 0.4 * (1 - t),
+      lidL: 0.45 + 0.5 * d, lidR: 0.48 + 0.48 * d, mouth: -0.2 + 0.5 * d, squash: 1 - 0.05 * d, y: 0.03 * d,
+      gLx: -0.3 * (1 - d), gRx: -0.3 * (1 - d), sway: TAU * t });
   } },
 
   // headphones on: nodding to the beat, eyes closed, almost smiling

@@ -71,6 +71,7 @@ import com.lastverav.player.PhoneMotion
 import com.lastverav.player.Wanderer
 import com.lastverav.wallpaper.GraffitiLayer
 import com.lastverav.wallpaper.RainWindow
+import com.lastverav.wallpaper.WallCleaner
 import com.lastverav.wallpaper.VeravWallpaper
 import com.lastverav.widget.VeravWidget
 import com.lastverav.widget.WidgetDirector
@@ -89,7 +90,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var motion: PhoneMotion
     private lateinit var window: RainWindow
     private lateinit var wanderer: Wanderer
-    private val appWall by lazy { GraffitiLayer(resources, null) } // the app's own wall: what you just texted, sprayed while you watch
+    private val appWall by lazy { GraffitiLayer(resources, null) }
+    private val cleaner by lazy { WallCleaner(appWall, wanderer, player) } // the app's own wall: what you just texted, sprayed while you watch
     private var screenArea = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -106,7 +108,10 @@ class MainActivity : ComponentActivity() {
         window = RainWindow(resources).apply { auto = false }
         setContent {
             Box(Modifier.fillMaxSize().background(Paper)) {
-                Stage(player, wanderer, frames, headphones, window, appWall, { state.headphones }, { state.skyNow() }, running.value)
+                Stage(player, wanderer, frames, headphones, window, appWall, { state.headphones }, { state.skyNow() }, running.value) { t ->
+                    val dm = resources.displayMetrics
+                    cleaner.update(t, System.currentTimeMillis(), dm.widthPixels, dm.heightPixels, min(dm.widthPixels, dm.heightPixels) * 0.72f)
+                }
                 Settings(state, Modifier.align(Alignment.BottomEnd))
                 ChatBar(state, Modifier.align(Alignment.BottomStart))
             }
@@ -158,10 +163,10 @@ class MainActivity : ComponentActivity() {
                     smoke = (smoke + 1) % 4; state.smokiness = smoke; WidgetDirector.notifySettingsChanged(this@MainActivity)
                 }
                 Option(if (ashGone) "cleaned. he'll make more mess." else "clean up his ashes, butts and spray cans") {
-                    state.ash = ""; state.ashClearedAt = System.currentTimeMillis(); ashGone = true
+                    state.ashClearedAt = System.currentTimeMillis(); ashGone = true // the wallpaper fades it all away
                 }
                 Option(if (wallClean) "he scrubbed the wall. it won't last." else "make him clean the graffiti off the wall") {
-                    state.graffiti = ""; appWall.clear(); wallClean = true
+                    appWall.clear(); state.graffitiCleanAt = System.currentTimeMillis(); wallClean = true // he scrubs it off, piece by piece
                 }
                 Option("put him on the home screen") { pinWidget() }
                 Option("let him roam the wallpaper") { setWallpaper() }
@@ -254,6 +259,7 @@ class MainActivity : ComponentActivity() {
 private fun Stage(
     player: LivePlayer, wanderer: Wanderer, frames: FrameCache,
     headphones: Headphones, window: RainWindow, graffiti: GraffitiLayer, wantHeadphones: () -> Boolean, sky: () -> Int, running: Boolean,
+    onTick: (Long) -> Unit = {},
 ) {
     var now by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
     LaunchedEffect(running) {
@@ -266,6 +272,7 @@ private fun Stage(
             headphones.update(wantHeadphones(), dt)
             window.sky = sky()
             window.update(t, dt, 1f)
+            onTick(t)
             last = t
             now = t
         }

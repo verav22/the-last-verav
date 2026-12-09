@@ -35,7 +35,11 @@ class GraffitiLayer(res: Resources, private val state: VeravState?) {
 
     private val tags = ArrayList<Tag>()
     private var lastSaved: String? = null
-    private var washAt = 0L // he's scrubbing the wall: everything fades out
+    // Cleaning: every piece sprayed before [cleanAt] gets scrubbed off, one at a time, by him with a sponge.
+    private var localCleanAt = 0L
+    private val cleanAt: Long get() = state?.graffitiCleanAt ?: localCleanAt
+    private val scrubAt = HashMap<Long, Long>() // tag id -> when he starts scrubbing it (wall clock)
+    private val foam = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /** Knewave for the pieces (bouncy, brushy throw-up letters), Sedgwick Ave Display for his signature. */
     private val pieceFont: Typeface = runCatching { res.getFont(R.font.piece) }.getOrDefault(Typeface.DEFAULT_BOLD)
@@ -93,13 +97,7 @@ class GraffitiLayer(res: Resources, private val state: VeravState?) {
         val s = state ?: return
         val saved = s.graffiti
         if (saved == lastSaved) return
-        if (saved.isEmpty() && tags.isNotEmpty() && lastSaved != null) { // cleaned from the app: wash it off, don't just vanish
-            lastSaved = saved
-            washAt = System.currentTimeMillis()
-            return
-        }
         lastSaved = saved
-        washAt = 0L
         tags.clear()
         for (e in saved.split(';')) {
             val f = e.split(',')
@@ -125,7 +123,6 @@ class GraffitiLayer(res: Resources, private val state: VeravState?) {
     /** He sprays [text] at this spot, starting after [startDelayMs]. Null if it's already on the wall. */
     fun add(id: Long, text: String, worldX: Float, y: Float, startDelayMs: Long = 2_000L, rnd: Random = Random): Tag? {
         sync()
-        if (washAt != 0L) { tags.clear(); washAt = 0L }
         if (tags.any { it.id == id }) return null
         val t = Tag(id, text.trim().take(80), worldX, y, -7f + rnd.nextFloat() * 14f, System.currentTimeMillis() + startDelayMs, rnd.nextInt())
         tags.add(t)
@@ -134,7 +131,28 @@ class GraffitiLayer(res: Resources, private val state: VeravState?) {
         return t
     }
 
-    fun clear() { washAt = System.currentTimeMillis(); lastSaved = ""; state?.graffiti = "" }
+    /** The app's own wall (no prefs): start the clean-up. The wallpaper's is started via VeravState.graffitiCleanAt. */
+    fun clear() { localCleanAt = System.currentTimeMillis() }
+
+    private fun dirty(t: Tag) = t.born < cleanAt
+
+    /** True while there's still graffiti he's been told to clean. */
+    val cleaning: Boolean get() { sync(); return tags.any { dirty(it) } }
+
+    /** The nearest piece still waiting to be scrubbed. */
+    fun nextDirty(x: Float, y: Float): Tag? =
+        tags.filter { dirty(it) && it.id !in scrubAt }.minByOrNull { hypot(it.worldX - x, it.y - y) }
+
+    fun dirtyLeft(): Int = tags.count { dirty(it) && it.id !in scrubAt }
+
+    /** He'll be scrubbing this one from [startWall] for SCRUB_MS. */
+    fun scrub(t: Tag, startWall: Long) { scrubAt[t.id] = startWall }
+
+    /** Something went wrong (he got stuck, the screen was off for ages): finish the job quickly. */
+    fun hurryCleaning(wall: Long) {
+        if (cleanAt == 0L || wall - cleanAt < 4 * 60_000L) return
+        for (t in tags) if (dirty(t) && t.id !in scrubAt) scrubAt[t.id] = wall
+    }
 
     /** True while he's still spraying something. */
     fun spraying(wall: Long = System.currentTimeMillis()) = tags.any { wall - it.born in -3_000L until it.duration }
@@ -188,12 +206,12 @@ class GraffitiLayer(res: Resources, private val state: VeravState?) {
     }
 
     fun draw(c: Canvas, w: Int, h: Int, viewLeft: Float, wall: Long) {
-        var wash = 1f
-        if (washAt != 0L) {
-            wash = 1f - (wall - washAt) / 2_500f
-            if (wash <= 0f) { tags.clear(); washAt = 0L; return }
-        }
+        // pieces he has finished scrubbing are gone for good
+        val done = tags.filter { t -> scrubAt[t.id]?.let { wall - it >= SCRUB_MS } == true }
+        if (done.isNotEmpty()) { tags.removeAll(done.toSet()); done.forEach { scrubAt.remove(it.id) }; save() }
         for (t in tags) {
+            val sAt = scrubAt[t.id]
+            val wash = if (sAt == null || wall < sAt) 1f else 1f - (wall - sAt).toFloat() / SCRUB_MS
             val cx = (t.worldX - viewLeft) * w
             if (cx < -w * 0.6f || cx > w * 1.6f) continue
             val age = wall - t.born
@@ -206,6 +224,7 @@ class GraffitiLayer(res: Resources, private val state: VeravState?) {
             if (d != null) drawDoodle(c, t, d, cx, cy, w, h, p, age, wash)
             else drawPiece(c, t, cx, cy, w, h, p, age, wash)
             c.restore()
+            if (wash < 1f) drawFoam(c, t, cx, cy, w, h, wall - sAt!!)
         }
     }
 
@@ -287,6 +306,32 @@ class GraffitiLayer(res: Resources, private val state: VeravState?) {
             arrow(c, lastEnd + s * 0.05f, lastBase + lastDy - s * 0.55f, s, k)
             sig.textSize = s * 0.3f; sig.alpha = (235 * k).toInt()
             c.drawText("verav", lastEnd - s * 1.4f, lastBase + s * 0.55f, sig)
+        }
+    }
+
+    /** Soap foam spreading over the piece while he scrubs it, then popping and running down. */
+    private fun drawFoam(c: Canvas, t: Tag, cx: Float, cy: Float, w: Int, h: Int, sinceMs: Long) {
+        val (hw, hh) = extent(t, w, h)
+        val rw = hw * w; val rh = hh * h
+        val k = sinceMs.toFloat() / SCRUB_MS
+        val cover = (k * 2.2f).coerceAtMost(1f)          // foam spreads across it
+        val life = if (k < 0.75f) 1f else (1f - k) / 0.25f // then pops away
+        val r = Random(t.seed + 99)
+        val n = 70
+        for (i in 0 until n) {
+            val fx = (r.nextFloat() * 2f - 1f); val fy = (r.nextFloat() * 2f - 1f)
+            val order = r.nextFloat()
+            if (order > cover) continue
+            val br = min(w, h) * (0.006f + r.nextFloat() * 0.018f)
+            val run = if (k > 0.5f) (k - 0.5f) * rh * 0.8f * r.nextFloat() else 0f // soapy water running down
+            val x = cx + fx * rw * 0.9f
+            val y = cy + fy * rh * 0.8f + run
+            foam.style = Paint.Style.FILL; foam.color = Color.argb((60 * life).toInt(), 236, 236, 232)
+            c.drawCircle(x, y, br, foam)
+            foam.style = Paint.Style.STROKE; foam.strokeWidth = maxOf(1f, br * 0.18f); foam.color = Color.argb((190 * life).toInt(), 248, 248, 244)
+            c.drawCircle(x, y, br, foam)
+            foam.style = Paint.Style.FILL; foam.color = Color.argb((210 * life).toInt(), 255, 255, 255)
+            c.drawCircle(x - br * 0.35f, y - br * 0.35f, br * 0.22f, foam)
         }
     }
 
@@ -408,6 +453,9 @@ class GraffitiLayer(res: Resources, private val state: VeravState?) {
     }
 
     companion object {
+        /** How long he scrubs one piece. */
+        const val SCRUB_MS = 4_000L
+
         /** Marks a tag that is a drawing: DOODLE + doodle name. */
         const val DOODLE = "\u0001"
 

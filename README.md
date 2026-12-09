@@ -84,8 +84,10 @@ sprays a picture: cross, heart, star, smiley, sun, moon, flower, house, cat, sku
 lightning, arrow, peace sign, music note, cigarette, eye, tree, fish, ghost, cloud, anarchy,
 himself. Anything he can't draw, he writes instead. It appears in the app right away and on the wallpaper (on the page you're looking at) when
 you go home. When he's done he throws the empty can over his shoulder onto the floor.
-Tags stay on the wall until you pick "make him clean the graffiti off the wall" in `···`;
-empty cans stay until "clean up his ashes, butts and spray cans". He also has coffee on his own most mornings.
+Pieces stay on the wall until you pick "make him clean the graffiti off the wall" in `···`:
+he gets a soapy sponge, floats to each piece and scrubs it off under a layer of foam;
+empty cans stay until "clean up his ashes, butts and spray cans". Cleaning those makes them fade
+away and lift off like blown dust. He also has coffee on his own most mornings.
 The window pops up in the app straight away and on the wallpaper when you go back home,
 where he answers you again. The moon or sun stays in his window for 10 hours.
 

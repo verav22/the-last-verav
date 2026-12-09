@@ -56,6 +56,7 @@ class VeravWallpaper : WallpaperService() {
         private val ash = AshLayer(resources, state)
         private val headphones = Headphones(resources)
         private val graffiti = GraffitiLayer(resources, state)
+        private val cleaner by lazy { WallCleaner(graffiti, wanderer, player) }
         private var lastClip = ""
         private val minTextPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, resources.displayMetrics)
         private val motion = PhoneMotion(this@VeravWallpaper) { e ->
@@ -238,6 +239,7 @@ class VeravWallpaper : WallpaperService() {
                     player.hear(text, now, travel)
                 }
             }
+            cleaner.update(now, wall, w, h, spriteSize()) // "clean the graffiti": he scrubs it off piece by piece
             rainWindow.update(now, dt, wanderer.world)
             if (rainWindow.present) {
                 wanderer.attractX = rainWindow.worldX
@@ -289,7 +291,7 @@ class VeravWallpaper : WallpaperService() {
                 holder.unlockCanvasAndPost(canvas)
             }
             // Rain on screen gets 15 fps so it falls smoothly; otherwise 8 fps.
-            handler.postDelayed(tick, if (rainWindow.onScreen(wanderer.viewLeft) || graffiti.spraying()) 66L else STEP_MS)
+            handler.postDelayed(tick, if (rainWindow.onScreen(wanderer.viewLeft) || graffiti.spraying() || graffiti.cleaning) 66L else STEP_MS)
         }
     }
 }

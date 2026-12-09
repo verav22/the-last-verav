@@ -85,6 +85,12 @@ class LivePlayer(val brain: Brain) {
 
     fun react(event: PhoneEvent, now: Long) = play(brain.react(event), now)
 
+    /** Cleaning the graffiti off: float to the next piece and scrub it. */
+    fun cleanUp(now: Long, travelMs: Long, scrubMs: Long, first: Boolean, last: Boolean) {
+        play(brain.cleanScene(travelMs, scrubMs, first, last), now)
+        nextChatAt = now + 20_000L
+    }
+
     /** You texted him: he answers out loud and acts on it. */
     fun hear(text: String, now: Long, travelMs: Long = 0L) {
         play(brain.respond(text, travelMs = travelMs), now)

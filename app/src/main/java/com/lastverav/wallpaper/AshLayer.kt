@@ -36,7 +36,9 @@ class AshLayer(res: Resources, private val state: VeravState) {
 
     private val bits = ArrayList<Bit>()
     private var lastSaved: String? = null
-    private var clearedSeen = state.ashClearedAt
+    // "clean up the ashes": everything fades away over FADE_MS, then it's gone
+    private var fadeAt = 0L
+    private var fadeFor = 0L
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 
@@ -70,16 +72,23 @@ class AshLayer(res: Resources, private val state: VeravState) {
      */
     fun sync() {
         val cleared = state.ashClearedAt
-        if (cleared != clearedSeen) {
-            clearedSeen = cleared
-            bits.clear(); lastSaved = state.ash; seeded = true
+        if (cleared > state.ashHandledAt && fadeAt == 0L) {
+            fadeAt = System.currentTimeMillis(); fadeFor = cleared; seeded = true
             return
         }
         if (state.ash != lastSaved) { val s = seeded; load(); seeded = s }
     }
 
+    private fun finishFade() {
+        if (fadeAt == 0L) return
+        bits.clear(); fadeAt = 0L
+        state.ashHandledAt = fadeFor
+        save()
+    }
+
     /** He tapped the cigarette (or finished it) with the tip at this world position. */
     fun drop(tipWorldX: Float, tipY: Float, butt: Boolean, rnd: Random = Random) {
+        finishFade()
         val landY = (tipY + 0.12f + rnd.nextFloat() * 0.12f).coerceIn(0.3f, 0.88f)
         val life = if (butt) rnd.nextLong(60, 120) * 60_000L else rnd.nextLong(25, 50) * 60_000L
         bits.add(Bit(tipWorldX + (rnd.nextFloat() - 0.5f) * 0.04f, landY, tipWorldX, tipY,
@@ -90,6 +99,7 @@ class AshLayer(res: Resources, private val state: VeravState) {
 
     /** He threw the empty spray can: it flies in an arc and stays on the floor until you clean up. */
     fun throwCan(fromWorldX: Float, fromY: Float, rnd: Random = Random) {
+        finishFade()
         val landX = fromWorldX - 0.08f - rnd.nextFloat() * 0.16f
         val landY = 0.8f + rnd.nextFloat() * 0.08f
         bits.add(Bit(landX, landY, fromWorldX, fromY, System.currentTimeMillis() + 550L, 7 * 24 * 3_600_000L, CAN, rnd.nextInt()))
@@ -122,15 +132,21 @@ class AshLayer(res: Resources, private val state: VeravState) {
     }
 
     fun draw(c: Canvas, w: Int, h: Int, viewLeft: Float, scale: Float) {
-        if (bits.isEmpty()) return
+        if (bits.isEmpty()) { if (fadeAt != 0L) finishFade(); return }
         val now = System.currentTimeMillis()
+        var gone = 1f // cleaning up: it all fades away and lifts off a little, like dust being blown
+        if (fadeAt != 0L) {
+            gone = 1f - (now - fadeAt) / FADE_MS
+            if (gone <= 0f) { finishFade(); return }
+            c.save(); c.translate(0f, -(1f - gone) * h * 0.02f)
+        }
         var expired = false
         for (b in bits) {
             val age = now - b.born
             if (age >= b.life) { expired = true; continue }
             if (age < 0) continue
             val sx = (b.worldX - viewLeft) * w
-            val fade = min(1f, (b.life - age) / 120_000f) // the last two minutes: fades away
+            val fade = min(1f, (b.life - age) / 120_000f) * gone // the last two minutes: fades away
             val r = Random(b.seed)
             if (b.kind == CAN) { drawCan(c, b, age, sx, w, h, viewLeft, scale, fade, r); continue }
             if (sx < -scale || sx > w + scale) continue
@@ -150,7 +166,8 @@ class AshLayer(res: Resources, private val state: VeravState) {
             val sy = b.y * h
             if (b.butt) drawButt(c, sx, sy, scale, fade, r) else drawPile(c, sx, sy, scale, fade, r)
         }
-        if (expired) { bits.removeAll { now - it.born >= it.life }; save() }
+        if (fadeAt != 0L) c.restore()
+        else if (expired) { bits.removeAll { now - it.born >= it.life }; save() }
     }
 
     private fun drawPile(c: Canvas, x: Float, y: Float, s: Float, a: Float, r: Random) {
@@ -203,5 +220,5 @@ class AshLayer(res: Resources, private val state: VeravState) {
 
     fun clear() { bits.clear(); save() }
 
-    private companion object { const val PILE = 0; const val BUTT = 1; const val CAN = 2 }
+    private companion object { const val PILE = 0; const val BUTT = 1; const val CAN = 2; const val FADE_MS = 1_800f }
 }
