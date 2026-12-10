@@ -7,6 +7,9 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.SystemClock
+import android.os.PowerManager
+import android.net.Uri
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -86,6 +89,9 @@ private val Paper = Color(0xFF121110)
 class MainActivity : ComponentActivity() {
 
     private val running = mutableStateOf(false)
+    /** Is he actually the wallpaper right now, and is the phone allowed to leave him running? */
+    private val onWallpaper = mutableStateOf(true)
+    private val batteryFree = mutableStateOf(true)
     private lateinit var player: LivePlayer
     private lateinit var motion: PhoneMotion
     private lateinit var window: RainWindow
@@ -114,11 +120,41 @@ class MainActivity : ComponentActivity() {
                 }
                 Settings(state, Modifier.align(Alignment.BottomEnd))
                 ChatBar(state, Modifier.align(Alignment.BottomStart))
+                Health(Modifier.align(Alignment.TopCenter))
             }
         }
     }
 
     override fun onStart() { super.onStart(); running.value = true; motion.start() }
+
+    override fun onResume() {
+        super.onResume()
+        onWallpaper.value = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(true)
+        batteryFree.value = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+    }
+
+    /**
+     * If the phone took him off the wallpaper (a crash, or Samsung's battery saver putting the app
+     * to sleep), say so and offer the fix: put him back, and let him run without battery limits.
+     */
+    @Composable
+    private fun Health(modifier: Modifier) {
+        val msg = when {
+            !onWallpaper.value -> "he fell off your wallpaper. tap to put him back."
+            !batteryFree.value -> "your phone puts him to sleep after a few hours. tap to let him stay."
+            else -> return
+        }
+        Text(msg, color = Chalk, fontSize = 14.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, textAlign = TextAlign.Center,
+            modifier = modifier.statusBarsPadding().padding(top = 18.dp, start = 24.dp, end = 24.dp)
+                .clickable { if (!onWallpaper.value) setWallpaper() else allowBackground() })
+    }
+
+    @android.annotation.SuppressLint("BatteryLife")
+    private fun allowBackground() {
+        runCatching {
+            startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        }.onFailure { runCatching { startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } }
+    }
     override fun onStop() { running.value = false; motion.stop(); super.onStop() }
 
     /** Folding or unfolding the phone: he notices the room changing size. */
@@ -168,6 +204,7 @@ class MainActivity : ComponentActivity() {
                 Option(if (wallClean) "he scrubbed the wall. it won't last." else "make him clean the graffiti off the wall") {
                     appWall.clear(); state.graffitiCleanAt = System.currentTimeMillis(); wallClean = true // he scrubs it off, piece by piece
                 }
+                if (!batteryFree.value) Option("let him run without battery limits") { allowBackground() }
                 Option("put him on the home screen") { pinWidget() }
                 Option("let him roam the wallpaper") { setWallpaper() }
             }

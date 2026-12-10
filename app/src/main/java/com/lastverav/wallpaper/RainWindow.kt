@@ -139,7 +139,7 @@ class RainWindow(res: Resources, private val rnd: Random = Random.Default) {
         val cy = y * h
         dst.set(cx - fw / 2, cy - fh / 2, cx + fw / 2, cy + fh / 2)
         val a = alpha
-        val t = now / 1000f
+        val t = (now % 3_600_000L) / 1000f // keep float precision on phones that have been up for days
 
         // cold light from outside falling onto the dark wall
         light.shader = RadialGradient(cx, cy + fh * 0.3f, fw * 1.6f,

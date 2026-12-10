@@ -60,7 +60,7 @@ class VeravWallpaper : WallpaperService() {
         private var lastClip = ""
         private val minTextPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, resources.displayMetrics)
         private val motion = PhoneMotion(this@VeravWallpaper) { e ->
-            player.react(e, SystemClock.uptimeMillis())
+            runCatching { player.react(e, SystemClock.uptimeMillis()) }
             drawFrame()
         }
         private val tick = Runnable { drawFrame() }
@@ -130,6 +130,7 @@ class VeravWallpaper : WallpaperService() {
         }
 
         override fun onDestroy() {
+            visible = false
             handler.removeCallbacks(tick)
             motion.stop()
             frames.clear()
@@ -173,7 +174,7 @@ class VeravWallpaper : WallpaperService() {
         private fun spriteSize() = if (folded()) w * 0.5f else min(w, h) * 0.36f
 
         override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
-            if (action == WallpaperManager.COMMAND_TAP) {
+            if (action == WallpaperManager.COMMAND_TAP) runCatching {
                 val cx = wanderer.screenX * w
                 val cy = wanderer.y * h
                 val now = SystemClock.uptimeMillis()
@@ -217,7 +218,22 @@ class VeravWallpaper : WallpaperService() {
             lastClip = clip
         }
 
+        /**
+         * Never let anything escape from a frame: if a live wallpaper crashes, Android quietly puts the
+         * default wallpaper back and he's gone. A bad frame is skipped instead and he carries on.
+         */
         private fun drawFrame() {
+            try {
+                drawFrameUnsafe()
+            } catch (t: Throwable) {
+                android.util.Log.e("Verav", "frame failed, carrying on", t)
+                if (t is OutOfMemoryError) frames.clear()
+                handler.removeCallbacks(tick)
+                if (visible) handler.postDelayed(tick, 500L)
+            }
+        }
+
+        private fun drawFrameUnsafe() {
             handler.removeCallbacks(tick)
             if (!visible || w == 0) return
             val now = SystemClock.uptimeMillis()
